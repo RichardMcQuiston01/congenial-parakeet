@@ -1,10 +1,16 @@
 import { Analytics } from '@vercel/analytics/react';
-import type { ReactElement, ReactNode } from 'react';
+import { lazy, Suspense, type ReactElement, type ReactNode } from 'react';
 import { DonateCard } from './components/DonateCard';
 
 /** US business card size, the only size in v1 (see docs/PLAN.md 3.5). */
 const CARD_WIDTH_MM = 88.9;
 const CARD_HEIGHT_MM = 50.8;
+
+/** Loaded on demand: it pulls in opentype.js (~250 kB). */
+const CardPreview = lazy(async () => {
+  const module = await import('./components/CardPreview');
+  return { default: module.CardPreview };
+});
 
 const REPOSITORY_URL =
   'https://github.com/RichardMcQuiston01/congenial-parakeet';
@@ -82,14 +88,13 @@ export function App(): ReactElement {
             {CARD_WIDTH_MM} × {CARD_HEIGHT_MM} mm (3.5 × 2 in), 3/64″ anodized
             aluminum
           </p>
-          <div
-            role="img"
-            aria-label="Blank business card preview"
-            className="mt-4 flex w-full items-center justify-center rounded-md bg-neutral-800 text-sm text-neutral-300"
-            style={{ aspectRatio: `${CARD_WIDTH_MM} / ${CARD_HEIGHT_MM}` }}
+          <Suspense
+            fallback={
+              <p className="mt-4 text-sm text-muted">Loading preview…</p>
+            }
           >
-            Your card will appear here
-          </div>
+            <CardPreview />
+          </Suspense>
         </section>
       </main>
 
