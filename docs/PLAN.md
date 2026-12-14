@@ -20,9 +20,10 @@ Everything runs client-side. No user data leaves the browser, so there is no bac
 | App           | **Vite + React + TypeScript**               | No backend is needed, so a static SPA is simpler and cheaper than Next.js |
 | Styling       | Tailwind CSS                                | Stack default                                                             |
 | Forms         | `react-hook-form` + `zod`                   | Typed field schemas per template, inline errors                           |
-| Fonts → paths | `opentype.js` (already a dep of xcs-writer) | Text becomes vector outlines, so output never depends on installed fonts  |
+| Fonts → paths | `opentype.js` (already a dep of xcs-writer) | Text becomes vector outlines; see 3.6 for the four fonts                  |
 | QR codes      | `qrcode-generator` (module matrix only)     | We draw the modules as vector squares ourselves                           |
 | Zip download  | `fflate` (already a dep of xcs-writer)      | "Download all" as one `.zip`                                              |
+| Analytics     | `@vercel/analytics` (`<Analytics />`)       | Cookieless page views; enabled in the Vercel project's Analytics tab      |
 | Tests         | Vitest + Playwright                         | Unit/snapshot + one e2e smoke test                                        |
 | Hosting       | Vercel (static, Git integration)            | Preview deploy per PR, production from `main`                             |
 
@@ -128,6 +129,22 @@ Templates lay out against the card's `widthMm`/`heightMm` and a safe margin, nev
 
 All three are in the registry from day one, with `enabled: false` on the two future sizes. The size picker UI is hidden until more than one size is enabled.
 
+### 3.6 Fonts
+
+Four standard fonts that xTool Studio users already have installed (they ship with Windows and macOS):
+
+| Picker label    | Name written to `.xs` (`fontFamily`) | Bundled outline font (metric-compatible) | License    |
+| --------------- | ------------------------------------ | ---------------------------------------- | ---------- |
+| Arial           | `Arial`                              | Arimo                                    | Apache 2.0 |
+| Times New Roman | `Times New Roman`                    | Tinos                                    | Apache 2.0 |
+| Courier New     | `Courier New`                        | Cousine                                  | Apache 2.0 |
+| Georgia         | `Georgia`                            | Gelasio                                  | OFL 1.1    |
+
+- Arial, Times New Roman, Courier New and Georgia are licensed fonts, so the app can't ship their files. It ships the open fonts in the third column instead. Each has the same letter widths as the font it stands in for, so text lays out the same.
+- **XS:** text is written as an editable text object named with the standard font (e.g. `fontFamily: 'Arial'`), with glyph outlines from the bundled font (`layoutGlyphText`). xTool Studio finds the installed font by name, so the user doesn't have to pick a replacement. `unofficial-xcs-writer` already does this with Arimo for Arial (`loadDefaultFont`).
+- **SVG, DXF, LBRN2:** text is converted to paths, so fonts never need to be installed.
+- Font files live in `public/fonts/` with their license files, loaded on demand.
+
 ## 4. Templates (v1: five)
 
 All templates share one field set, so switching templates keeps what the user typed. Each template marks which fields it uses and which are required.
@@ -199,7 +216,7 @@ Logo upload rules: SVG only, ≤ 200 KB, parsed with `DOMParser`, only `<path>`,
 Single page, two columns (stacks on mobile):
 
 1. **Template gallery** — 5 thumbnails rendered live from sample data.
-2. **Form** — fields for the chosen template, font picker (3–4 bundled OFL fonts, e.g. Inter, Playfair Display, Montserrat, Roboto Mono), border/cut toggles, logo upload.
+2. **Form** — fields for the chosen template, font picker (Arial, Times New Roman, Courier New, Georgia — see 3.6), border/cut toggles, logo upload.
 3. **Preview** — true-aspect SVG, zoom toggle, anodized color swatch (preview only), warnings list (text shrunk, field too long, logo too complex).
 4. **Export panel** — format buttons, xTool machine picker (F1 Ultra, F2, F2 Ultra MOPA, F2 Ultra UV, X1 Fiber/MOPA/UV) for XS, zip button.
 5. Footer — Ko-fi donate block, GitHub link, license.
@@ -215,7 +232,7 @@ src/
   features/    qr.ts (vCard + modules → shapes), svgImport.ts (logo sanitizer)
   exporters/   svg.ts, dxf.ts, xs.ts, lbrn2.ts, zip.ts
   ui/          App.tsx, TemplateGallery.tsx, CardForm.tsx, CardPreview.tsx, ExportPanel.tsx
-public/fonts/  *.ttf (OFL, with license files)
+public/fonts/  Arimo, Tinos, Cousine, Gelasio (.ttf/.woff, with license files)
 tests/         unit + snapshot tests; e2e/ (Playwright)
 docs/          PLAN.md, TEMPLATES.md
 ```
@@ -236,18 +253,19 @@ Branching follows the repo's git workflow: `feature/<name>` off `dev` → PR to 
 2. Connect the repo to Vercel (framework preset **Vite**, build `npm run build`, output `dist`). Production branch `main`; every PR gets a preview URL.
 3. GitHub Actions: `lint`, `typecheck`, `test` on every PR.
 4. No environment variables are needed for v1.
+5. Analytics: add `@vercel/analytics` and render `<Analytics />` in `App.tsx`, then enable Web Analytics in the Vercel project settings (one toggle). It is cookieless, so no consent banner is needed.
 
 ### Milestones
 
-| #   | Branch                     | Deliverable                                                                             |
-| --- | -------------------------- | --------------------------------------------------------------------------------------- |
-| 1   | `feature/scaffold`         | Vite/React/TS/Tailwind, ESLint/Prettier, Vitest, CI, Vercel hookup, empty page deployed |
-| 2   | `feature/core-geometry`    | Types, card sizes, fonts → paths, layout helpers, SVG exporter + preview                |
-| 3   | `feature/template-classic` | Template 1 + form + preview end to end; SVG download                                    |
-| 4   | `feature/exporters`        | DXF, XS, LBRN2, zip; exporter tests                                                     |
-| 5   | `feature/templates-2-5`    | Modern Split, QR Contact, Logo Badge (SVG import), Monogram Minimal                     |
-| 6   | `feature/polish`           | Gallery thumbnails, localStorage, warnings UI, a11y pass, Playwright e2e                |
-| 7   | `feature/readme`           | Fill in README Getting Started/Usage/Examples with screenshots; CHANGELOG 0.1.0         |
+| #   | Branch                     | Deliverable                                                                                             |
+| --- | -------------------------- | ------------------------------------------------------------------------------------------------------- |
+| 1   | `feature/scaffold`         | Vite/React/TS/Tailwind, ESLint/Prettier, Vitest, CI, Vercel hookup + Web Analytics, empty page deployed |
+| 2   | `feature/core-geometry`    | Types, card sizes, fonts → paths, layout helpers, SVG exporter + preview                                |
+| 3   | `feature/template-classic` | Template 1 + form + preview end to end; SVG download                                                    |
+| 4   | `feature/exporters`        | DXF, XS, LBRN2, zip; exporter tests                                                                     |
+| 5   | `feature/templates-2-5`    | Modern Split, QR Contact, Logo Badge (SVG import), Monogram Minimal                                     |
+| 6   | `feature/polish`           | Gallery thumbnails, localStorage, warnings UI, a11y pass, Playwright e2e                                |
+| 7   | `feature/readme`           | Fill in README Getting Started/Usage/Examples with screenshots; CHANGELOG 0.1.0                         |
 
 ### Future (ROADMAP candidates)
 
@@ -260,7 +278,7 @@ Branching follows the repo's git workflow: `feature/<name>` off `dev` → PR to 
 
 1. ~~Default material~~ — decided: 3/64" (1.19 mm) anodized aluminum, cut layer off.
 2. ~~F2 Ultra MOPA mapping~~: decided: `F2 Ultra` (`GS004-CLASS-4`), confirmed from a sample file. Default machine: F2 Ultra MOPA.
-3. **`.xs` vs `.xcs`:** README says XS; should we also offer legacy `.xcs` (no processing profiles)?
-4. **Fonts:** OK to bundle 3–4 Google OFL fonts, or do you have preferred faces?
-5. **Single-sided only for v1?**
-6. **Analytics:** add Vercel Web Analytics, or none?
+3. ~~`.xs` vs `.xcs`~~ — decided: `.xs` only.
+4. ~~Fonts~~ — decided: Arial, Times New Roman, Courier New, Georgia (see 3.6).
+5. ~~Single-sided~~ — decided: single-sided for v1; back side stays on the Future list.
+6. ~~Analytics~~ — decided: Vercel Web Analytics (see section 9).
