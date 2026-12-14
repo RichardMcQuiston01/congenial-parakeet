@@ -154,7 +154,18 @@ Logo upload rules: SVG only, ≤ 200 KB, parsed with `DOMParser`, only `<path>`,
 
 - `createXCS(machine)` → `.addPath()` per shape with `processing` set per layer → `.toXsBytes()`.
 - Text: shapes keep `sourceText`, so we can emit `.addText()` with a `layoutGlyphText()` layout, giving editable text in xTool Studio. Fall back to paths if that fails.
-- Machine picker (defaults to a common model from `XTOOL_MACHINES`), plus a visible note: _processing values are starting points; confirm power/speed before you run._
+- Machine picker (required before XS export), limited to four xTool models. Each maps to an `XTOOL_MACHINES` key in `unofficial-xcs-writer`, which supplies the device id and default power:
+
+  | Picker label  | `XTOOL_MACHINES` key        |
+  | ------------- | --------------------------- | ---------- |
+  | F1 Ultra      | `F1 Ultra`                  |
+  | F2 Ultra UV   | `F2 Ultra UV`               | UV         |
+  | F2 Ultra MOPA | `F2 Ultra (Single)` _(TBC)_ |
+  | F2            | `F2`                        | Diode + IR |
+
+  The list lives in `src/exporters/xtoolMachines.ts` as `{label, machineKey}[]`, so adding a model later is one line. A unit test asserts every `machineKey` exists in `XTOOL_MACHINES`. The last choice is saved in `localStorage`.
+
+- A visible note under the picker: _processing values are starting points; confirm power/speed before you run._
 - Validate output with `assertXsFormat` in tests.
 
 ### 5.4 LBRN2 (LightBurn)
@@ -175,7 +186,7 @@ Single page, two columns (stacks on mobile):
 1. **Template gallery** — 5 thumbnails rendered live from sample data.
 2. **Form** — fields for the chosen template, font picker (3–4 bundled OFL fonts, e.g. Inter, Playfair Display, Montserrat, Roboto Mono), border/cut toggles, logo upload.
 3. **Preview** — true-aspect SVG, zoom toggle, material backdrop, warnings list (text shrunk, field too long, logo too complex).
-4. **Export panel** — format buttons, machine picker for XS, zip button.
+4. **Export panel** — format buttons, xTool machine picker (F1 Ultra, F2 Ultra UV, F2 Ultra MOPA, F2) for XS, zip button.
 5. Footer — Ko-fi donate block, GitHub link, license.
 
 Form state persists in `localStorage` so a refresh does not lose input. Accessibility: labelled inputs, keyboard-reachable gallery, WCAG AA contrast.
@@ -233,7 +244,7 @@ Branching follows the repo's git workflow: `feature/<name>` off `dev` → PR to 
 ## 10. Open questions
 
 1. **Default material:** pre-cut metal blanks (cut layer off) — correct assumption?
-2. **xTool machine default:** which model should XS target by default (e.g. F1, P2S, M1)?
+2. **F2 Ultra MOPA mapping:** `unofficial-xcs-writer` has no "MOPA" entry. Is it the single-source `F2 Ultra (Single)` (device `GS007`) or the dual-source `F2 Ultra` (device `GS004`)? Which machine is preselected by default?
 3. **`.xs` vs `.xcs`:** README says XS; should we also offer legacy `.xcs` (no processing profiles)?
 4. **Fonts:** OK to bundle 3–4 Google OFL fonts, or do you have preferred faces?
 5. **Single-sided only for v1?**
