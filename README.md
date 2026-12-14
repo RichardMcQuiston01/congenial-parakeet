@@ -1,4 +1,4 @@
-# Project Title
+# Laser Engraving Business Card Generator Demo
 
 - Author: [Richard McQuiston](mailto:richard.mcquiston01@gmail.com)
 - Website: https://richardmcquiston.com/
@@ -10,6 +10,10 @@
 | [Overview](#overview) | [Getting Started](#getting-started) | [Buy Me a Coffee](#buy-me-a-coffee) | [License](#license) | [Copyright](#copyright) |
 
 ## Overview
+
+Output SVG, DXF, and/or XS files for laser engraving Business Cards.  Choose from one of the available templates, enter the required information, and download the files for use in your laser engraving software such as xTool Studio.
+
+Exporting to xTool Studio format(xs) available by using the @richardmcquiston01/unofficial-xcs-writer NPM package. Export to Lightburn format(lbrn2) thanks to the @richardmcquiston01/unofficial-lb-writer NPM package.
 
 [Back to Top](#table-of-contents)
 
