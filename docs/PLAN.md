@@ -166,14 +166,14 @@ Logo upload rules: SVG only, ≤ 200 KB, parsed with `DOMParser`, only `<path>`,
 - Text: shapes keep `sourceText`, so we can emit `.addText()` with a `layoutGlyphText()` layout, giving editable text in xTool Studio. Fall back to paths if that fails.
 - Machine picker (required before XS export), limited to four xTool models. Each maps to an `XTOOL_MACHINES` key in `unofficial-xcs-writer`, which supplies the device id and default power:
 
-  | Picker label  | `XTOOL_MACHINES` key        |
-  | ------------- | --------------------------- |
-  | F1 Ultra      | `F1 Ultra`                  |
-  | F2 Ultra UV   | `F2 Ultra UV`               |
-  | F2 Ultra MOPA | `F2 Ultra (Single)` _(TBC)_ |
-  | F2            | `F2`                        |
+  | Picker label  | `XTOOL_MACHINES` key | Device code     | Verified against a real xTool Studio file |
+  | ------------- | -------------------- | --------------- | ----------------------------------------- |
+  | F1 Ultra      | `F1 Ultra`           | `GS002`         | Not yet (no sample file)                  |
+  | F2 Ultra UV   | `F2 Ultra UV`        | `GS009-CLASS-4` | Yes                                       |
+  | F2 Ultra MOPA | `F2 Ultra`           | `GS004-CLASS-4` | Yes (dual source, power `[60, 40]`)       |
+  | F2            | `F2`                 | `GS006`         | Yes                                       |
 
-  The list lives in `src/exporters/xtoolMachines.ts` as `{label, machineKey}[]`, so adding a model later is one line. A unit test asserts every `machineKey` exists in `XTOOL_MACHINES`. The last choice is saved in `localStorage`.
+  The list lives in `src/exporters/xtoolMachines.ts` as `{label, machineKey}[]`, so adding a model later is one line. A unit test asserts every `machineKey` exists in `XTOOL_MACHINES`. The last choice is saved in `localStorage`. Note: xTool Studio keeps every machine a project was ever switched to under `devices/`, so tests and debugging should read `project.json` → `activeDeviceId`, not just the first device file.
 
 - A visible note under the picker: _processing values are starting points; confirm power/speed before you run._
 - Validate output with `assertXsFormat` in tests.
@@ -254,7 +254,7 @@ Branching follows the repo's git workflow: `feature/<name>` off `dev` → PR to 
 ## 10. Open questions
 
 1. ~~Default material~~ — decided: 3/64" (1.19 mm) anodized aluminum, cut layer off.
-2. **F2 Ultra MOPA mapping:** `unofficial-xcs-writer` has no "MOPA" entry. Is it the single-source `F2 Ultra (Single)` (device `GS007`) or the dual-source `F2 Ultra` (device `GS004`)? Which machine is preselected by default?
+2. ~~F2 Ultra MOPA mapping~~: decided: `F2 Ultra` (`GS004-CLASS-4`), confirmed from a sample file. Still open: which machine is preselected by default?
 3. **`.xs` vs `.xcs`:** README says XS; should we also offer legacy `.xcs` (no processing profiles)?
 4. **Fonts:** OK to bundle 3–4 Google OFL fonts, or do you have preferred faces?
 5. **Single-sided only for v1?**
