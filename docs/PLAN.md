@@ -157,11 +157,11 @@ Logo upload rules: SVG only, ≤ 200 KB, parsed with `DOMParser`, only `<path>`,
 - Machine picker (required before XS export), limited to four xTool models. Each maps to an `XTOOL_MACHINES` key in `unofficial-xcs-writer`, which supplies the device id and default power:
 
   | Picker label  | `XTOOL_MACHINES` key        |
-  | ------------- | --------------------------- | ---------- |
+  | ------------- | --------------------------- |
   | F1 Ultra      | `F1 Ultra`                  |
-  | F2 Ultra UV   | `F2 Ultra UV`               | UV         |
+  | F2 Ultra UV   | `F2 Ultra UV`               |
   | F2 Ultra MOPA | `F2 Ultra (Single)` _(TBC)_ |
-  | F2            | `F2`                        | Diode + IR |
+  | F2            | `F2`                        |
 
   The list lives in `src/exporters/xtoolMachines.ts` as `{label, machineKey}[]`, so adding a model later is one line. A unit test asserts every `machineKey` exists in `XTOOL_MACHINES`. The last choice is saved in `localStorage`.
 
