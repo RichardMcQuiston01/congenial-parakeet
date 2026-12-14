@@ -98,9 +98,19 @@ export interface CardTemplate<TFields> {
 | `score`   | Thin decorative lines/borders | Blue `#00f`   | 01 (line)       |
 | `cut`     | Card outline (optional)       | Red `#f00`    | 02 (line)       |
 
-The cut outline is **off by default**: most laser business cards are pre-cut metal blanks (anodized aluminum, stainless). It is a toggle for wood/acrylic/cardstock users.
+The cut outline is **off by default**, because the default material is a pre-cut metal blank (see 3.3). It stays as a toggle for users cutting their own cards from other stock.
 
-### 3.3 Size-agnostic templates
+### 3.3 Material
+
+The default, and only material in v1, is **3/64" (1.19 mm) anodized aluminum**: a generic pre-cut business card blank.
+
+- Defined once in `src/core/materials.ts` as `{id, label, thicknessMm, xtoolMaterialKey, previewColor}`, so more materials can be added later without touching templates.
+- **XS:** `.setMaterial('Silver Anodized Aluminum', 1.19)`. That is the closest `XTOOL_MATERIALS` entry. It only labels the canvas; xTool Studio does not apply its recommended power/speed from it.
+- **LBRN2, SVG, DXF:** these formats carry no material, so the material shows only in the file name and the on-screen note.
+- **Engraving:** anodized aluminum is engraved by removing the dye layer, so all engrave shapes are filled and score lines are single passes. Nothing is cut.
+- **Preview:** the card shows as anodized aluminum, with a color swatch (black, silver, blue, red, gold) for looks only. The engraved areas show as bare silver metal.
+
+### 3.4 Size-agnostic templates
 
 Templates lay out against the card's `widthMm`/`heightMm` and a safe margin, never fixed coordinates. That makes adding sizes later a data change, not a rewrite.
 
@@ -108,7 +118,7 @@ Templates lay out against the card's `widthMm`/`heightMm` and a safe margin, nev
 - `fitTextToWidth` shrinks text down to a minimum legible size (default 1.8 mm cap height) and adds a warning instead of overflowing.
 - Snapshot tests render every template at every registered size to catch overflow early.
 
-### 3.4 Card sizes (`src/core/cardSizes.ts`)
+### 3.5 Card sizes (`src/core/cardSizes.ts`)
 
 | id        | Size                        | Notes                                    |
 | --------- | --------------------------- | ---------------------------------------- |
@@ -152,7 +162,7 @@ Logo upload rules: SVG only, ≤ 200 KB, parsed with `DOMParser`, only `<path>`,
 
 ### 5.3 XS (xTool Studio)
 
-- `createXCS(machine)` → `.addPath()` per shape with `processing` set per layer → `.toXsBytes()`.
+- `createXCS(machine)` → `.setMaterial(...)` (see 3.3) → `.addPath()` per shape with `processing` set per layer → `.toXsBytes()`.
 - Text: shapes keep `sourceText`, so we can emit `.addText()` with a `layoutGlyphText()` layout, giving editable text in xTool Studio. Fall back to paths if that fails.
 - Machine picker (required before XS export), limited to four xTool models. Each maps to an `XTOOL_MACHINES` key in `unofficial-xcs-writer`, which supplies the device id and default power:
 
@@ -185,7 +195,7 @@ Single page, two columns (stacks on mobile):
 
 1. **Template gallery** — 5 thumbnails rendered live from sample data.
 2. **Form** — fields for the chosen template, font picker (3–4 bundled OFL fonts, e.g. Inter, Playfair Display, Montserrat, Roboto Mono), border/cut toggles, logo upload.
-3. **Preview** — true-aspect SVG, zoom toggle, material backdrop, warnings list (text shrunk, field too long, logo too complex).
+3. **Preview** — true-aspect SVG, zoom toggle, anodized color swatch (preview only), warnings list (text shrunk, field too long, logo too complex).
 4. **Export panel** — format buttons, xTool machine picker (F1 Ultra, F2 Ultra UV, F2 Ultra MOPA, F2) for XS, zip button.
 5. Footer — Ko-fi donate block, GitHub link, license.
 
@@ -243,7 +253,7 @@ Branching follows the repo's git workflow: `feature/<name>` off `dev` → PR to 
 
 ## 10. Open questions
 
-1. **Default material:** pre-cut metal blanks (cut layer off) — correct assumption?
+1. ~~Default material~~ — decided: 3/64" (1.19 mm) anodized aluminum, cut layer off.
 2. **F2 Ultra MOPA mapping:** `unofficial-xcs-writer` has no "MOPA" entry. Is it the single-source `F2 Ultra (Single)` (device `GS007`) or the dual-source `F2 Ultra` (device `GS004`)? Which machine is preselected by default?
 3. **`.xs` vs `.xcs`:** README says XS; should we also offer legacy `.xcs` (no processing profiles)?
 4. **Fonts:** OK to bundle 3–4 Google OFL fonts, or do you have preferred faces?
