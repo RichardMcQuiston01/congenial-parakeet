@@ -1,0 +1,240 @@
+# Implementation Plan: Laser Engraving Business Card Generator Demo
+
+## 1. Goal
+
+A browser app, deployed on Vercel. The user picks a business card template, fills in their details, sees a live preview, and downloads laser-ready files:
+
+| Format   | Target software           | How it is made                                                    |
+| -------- | ------------------------- | ----------------------------------------------------------------- |
+| `.svg`   | Any (LightBurn, Inkscape) | Our own SVG serializer, text converted to paths                   |
+| `.dxf`   | Any CAD/laser software    | Our own DXF writer (R12/AC1009-safe `LWPOLYLINE`s)                |
+| `.xs`    | xTool Studio              | `@richardmcquiston01/unofficial-xcs-writer` (`createXCS`)         |
+| `.lbrn2` | LightBurn                 | `@richardmcquiston01/unofficial-lb-writer` (`createLbrn2Project`) |
+
+Everything runs client-side. No user data leaves the browser, so there is no backend, database, or auth.
+
+## 2. Stack
+
+| Concern       | Choice                                      | Why                                                                       |
+| ------------- | ------------------------------------------- | ------------------------------------------------------------------------- |
+| App           | **Vite + React + TypeScript**               | No backend is needed, so a static SPA is simpler and cheaper than Next.js |
+| Styling       | Tailwind CSS                                | Stack default                                                             |
+| Forms         | `react-hook-form` + `zod`                   | Typed field schemas per template, inline errors                           |
+| Fonts → paths | `opentype.js` (already a dep of xcs-writer) | Text becomes vector outlines, so output never depends on installed fonts  |
+| QR codes      | `qrcode-generator` (module matrix only)     | We draw the modules as vector squares ourselves                           |
+| Zip download  | `fflate` (already a dep of xcs-writer)      | "Download all" as one `.zip`                                              |
+| Tests         | Vitest + Playwright                         | Unit/snapshot + one e2e smoke test                                        |
+| Hosting       | Vercel (static, Git integration)            | Preview deploy per PR, production from `main`                             |
+
+## 3. Architecture
+
+One geometry model, many renderers. Templates never know about file formats; exporters never know about templates.
+
+```
+ form values ─┐
+ card size  ──┼─► template.build() ─► CardDocument (mm) ─┬─► SVG  (preview + export)
+ options    ──┘                                          ├─► DXF
+                                                         ├─► XS    (xcs-writer)
+                                                         └─► LBRN2 (lb-writer)
+```
+
+### 3.1 Core types (`src/core/types.ts`)
+
+```ts
+/** All units are millimetres, origin top-left, y down. */
+export type LayerKind = 'engrave' | 'score' | 'cut';
+
+export interface CardSize {
+  id: CardSizeId;
+  label: string;
+  widthMm: number;
+  heightMm: number;
+  cornerRadiusMm: number;
+}
+
+export type PathCommand =
+  | { type: 'M' | 'L'; x: number; y: number }
+  | { type: 'Q'; x1: number; y1: number; x: number; y: number }
+  | {
+      type: 'C';
+      x1: number;
+      y1: number;
+      x2: number;
+      y2: number;
+      x: number;
+      y: number;
+    }
+  | { type: 'Z' };
+
+export interface CardShape {
+  id: string;
+  layer: LayerKind;
+  commands: PathCommand[];
+  /** Kept so XS/LBRN2 can emit editable text where the format supports it. */
+  sourceText?: { text: string; fontId: FontId; sizeMm: number };
+}
+
+export interface CardDocument {
+  size: CardSize;
+  shapes: CardShape[];
+  warnings: string[]; // e.g. "Company name shrunk to 2.1 mm to fit"
+}
+
+export interface CardTemplate<TFields> {
+  id: string;
+  name: string;
+  description: string;
+  fieldSchema: z.ZodType<TFields>;
+  defaults: TFields;
+  build(fields: TFields, size: CardSize, options: BuildOptions): CardDocument;
+}
+```
+
+### 3.2 Layers and laser conventions
+
+| Layer     | Purpose                       | SVG/DXF color | LightBurn layer |
+| --------- | ----------------------------- | ------------- | --------------- |
+| `engrave` | Filled text, logo, QR         | Black `#000`  | 00 (fill)       |
+| `score`   | Thin decorative lines/borders | Blue `#00f`   | 01 (line)       |
+| `cut`     | Card outline (optional)       | Red `#f00`    | 02 (line)       |
+
+The cut outline is **off by default**: most laser business cards are pre-cut metal blanks (anodized aluminum, stainless). It is a toggle for wood/acrylic/cardstock users.
+
+### 3.3 Size-agnostic templates
+
+Templates lay out against the card's `widthMm`/`heightMm` and a safe margin, never fixed coordinates. That makes adding sizes later a data change, not a rewrite.
+
+- Layout helpers: `insetRect`, `columns(ratio)`, `stackText(lines, box, align)`, `fitTextToWidth(text, font, maxWidth, minSize)`.
+- `fitTextToWidth` shrinks text down to a minimum legible size (default 1.8 mm cap height) and adds a warning instead of overflowing.
+- Snapshot tests render every template at every registered size to catch overflow early.
+
+### 3.4 Card sizes (`src/core/cardSizes.ts`)
+
+| id        | Size                        | Notes                                    |
+| --------- | --------------------------- | ---------------------------------------- |
+| `us`      | 88.9 × 50.8 mm (3.5 × 2 in) | **Default, only size exposed in v1**     |
+| `iso-id1` | 85.6 × 53.98 mm             | Credit-card size; most metal blanks — v2 |
+| `eu`      | 85 × 55 mm                  | Europe — v2                              |
+
+All three are in the registry from day one, with `enabled: false` on the two future sizes. The size picker UI is hidden until more than one size is enabled.
+
+## 4. Templates (v1: five)
+
+All templates share one field set, so switching templates keeps what the user typed. Each template marks which fields it uses and which are required.
+
+Shared fields: `fullName`\*, `jobTitle`, `company`, `phone`, `email`, `website`, `addressLine`, `logoSvg` (upload), `fontId`, `showBorder`.
+
+| #   | Template             | Layout                                                                                                                                                  | Uses                                        |
+| --- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| 1   | **Classic Centered** | Name large and centered, title beneath, thin scored rule, contact lines centered along the bottom. Optional scored inset border.                        | name, title, company, phone, email, website |
+| 2   | **Modern Split**     | Vertical scored rule at ~40% width. Left: name + title stacked bottom-left. Right: contact lines right-aligned.                                         | name, title, phone, email, website, address |
+| 3   | **Logo Badge**       | Left third: uploaded SVG logo (scaled to fit), or an auto monogram (initials in a circle) when no logo is given. Right: name, title, company, contacts. | all                                         |
+| 4   | **Monogram Minimal** | Large engraved initials top-left as a design element; name and one contact line small, bottom-right. Strong negative space for metal cards.             | name, title, email _or_ website             |
+| 5   | **QR Contact**       | Left two-thirds: name, title, contacts. Right: vector QR code holding a vCard 3.0 (or just the website URL, user's choice).                             | name, title, company, phone, email, website |
+
+Build order: 1 → 2 → 5 → 3 → 4. Template 1 proves the pipeline; 5 adds the QR code; 3 adds SVG import, the riskiest part.
+
+Logo upload rules: SVG only, ≤ 200 KB, parsed with `DOMParser`, only `<path>`, `<rect>`, `<circle>`, `<ellipse>`, `<polygon>`, `<polyline>` kept (scripts and external refs dropped), converted to `PathCommand[]`, scaled to fit its box.
+
+## 5. Export details
+
+### 5.1 SVG
+
+- `width="88.9mm" height="50.8mm" viewBox="0 0 88.9 50.8"` so laser software imports at true size.
+- One `<g id="engrave|score|cut">` per layer; engrave paths filled, score/cut stroked at 0.1 mm, no fill.
+- The same serializer drives the on-screen preview (with a card-colored background, e.g. anodized black / brushed silver / wood, as a cosmetic toggle).
+
+### 5.2 DXF
+
+- Small in-house writer (~150 lines): header with `$INSUNITS = 4` (mm), one DXF layer per `LayerKind`, curves flattened to `LWPOLYLINE` with a 0.02 mm chord tolerance, y-axis flipped (DXF is y-up).
+- Verified in tests by parsing with `dxf-parser` (dev dependency only).
+- Engrave fills are closed polylines; the laser software applies the fill.
+
+### 5.3 XS (xTool Studio)
+
+- `createXCS(machine)` → `.addPath()` per shape with `processing` set per layer → `.toXsBytes()`.
+- Text: shapes keep `sourceText`, so we can emit `.addText()` with a `layoutGlyphText()` layout, giving editable text in xTool Studio. Fall back to paths if that fails.
+- Machine picker (defaults to a common model from `XTOOL_MACHINES`), plus a visible note: _processing values are starting points; confirm power/speed before you run._
+- Validate output with `assertXsFormat` in tests.
+
+### 5.4 LBRN2 (LightBurn)
+
+- `createLbrn2Project()` → one `addCutSetting` per layer (fill vs line) → `pathShape()` per shape → `toXml()`.
+- Validate with `assertLbrn2Format` in tests.
+
+### 5.5 Download
+
+- Per-format buttons plus "Download all (.zip)".
+- File name: `business-card-{template}-{slugified-name}.{ext}`.
+- Every exporter returns `{ok: true, data} | {ok: false, error: string}`; the UI shows the error and keeps the other formats working.
+
+## 6. UI
+
+Single page, two columns (stacks on mobile):
+
+1. **Template gallery** — 5 thumbnails rendered live from sample data.
+2. **Form** — fields for the chosen template, font picker (3–4 bundled OFL fonts, e.g. Inter, Playfair Display, Montserrat, Roboto Mono), border/cut toggles, logo upload.
+3. **Preview** — true-aspect SVG, zoom toggle, material backdrop, warnings list (text shrunk, field too long, logo too complex).
+4. **Export panel** — format buttons, machine picker for XS, zip button.
+5. Footer — Ko-fi donate block, GitHub link, license.
+
+Form state persists in `localStorage` so a refresh does not lose input. Accessibility: labelled inputs, keyboard-reachable gallery, WCAG AA contrast.
+
+## 7. Project layout
+
+```
+src/
+  core/        types.ts, cardSizes.ts, geometry.ts (transform, bbox, flatten), layout.ts, fonts.ts
+  templates/   classicCentered.ts, modernSplit.ts, logoBadge.ts, monogramMinimal.ts, qrContact.ts, index.ts
+  features/    qr.ts (vCard + modules → shapes), svgImport.ts (logo sanitizer)
+  exporters/   svg.ts, dxf.ts, xs.ts, lbrn2.ts, zip.ts
+  ui/          App.tsx, TemplateGallery.tsx, CardForm.tsx, CardPreview.tsx, ExportPanel.tsx
+public/fonts/  *.ttf (OFL, with license files)
+tests/         unit + snapshot tests; e2e/ (Playwright)
+docs/          PLAN.md, TEMPLATES.md
+```
+
+## 8. Testing
+
+- **Unit:** geometry (flatten, transform, bbox), `fitTextToWidth`, vCard string, SVG sanitizer (rejects scripts/external refs).
+- **Snapshot:** every template × every registered size → SVG snapshot; assert no shape leaves the safe area.
+- **Exporters:** XS passes `assertXsFormat`; LBRN2 passes `assertLbrn2Format`; DXF parses with `dxf-parser` and has the expected layers and units.
+- **E2E (Playwright):** pick template, fill form, download each format, file is non-empty.
+- **Manual:** open one file of each format in xTool Studio and LightBurn and do one real test engrave before calling v1 done.
+
+## 9. Delivery and deployment
+
+Branching follows the repo's git workflow: `feature/<name>` off `dev` → PR to `dev` → PR to `main`.
+
+1. Create `dev` from `main`.
+2. Connect the repo to Vercel (framework preset **Vite**, build `npm run build`, output `dist`). Production branch `main`; every PR gets a preview URL.
+3. GitHub Actions: `lint`, `typecheck`, `test` on every PR.
+4. No environment variables are needed for v1.
+
+### Milestones
+
+| #   | Branch                     | Deliverable                                                                             |
+| --- | -------------------------- | --------------------------------------------------------------------------------------- |
+| 1   | `feature/scaffold`         | Vite/React/TS/Tailwind, ESLint/Prettier, Vitest, CI, Vercel hookup, empty page deployed |
+| 2   | `feature/core-geometry`    | Types, card sizes, fonts → paths, layout helpers, SVG exporter + preview                |
+| 3   | `feature/template-classic` | Template 1 + form + preview end to end; SVG download                                    |
+| 4   | `feature/exporters`        | DXF, XS, LBRN2, zip; exporter tests                                                     |
+| 5   | `feature/templates-2-5`    | Modern Split, QR Contact, Logo Badge (SVG import), Monogram Minimal                     |
+| 6   | `feature/polish`           | Gallery thumbnails, localStorage, warnings UI, a11y pass, Playwright e2e                |
+| 7   | `feature/readme`           | Fill in README Getting Started/Usage/Examples with screenshots; CHANGELOG 0.1.0         |
+
+### Future (ROADMAP candidates)
+
+- Enable `iso-id1` and `eu` sizes (size picker appears automatically).
+- Back side of the card (second canvas in XS, second document in SVG/DXF).
+- Batch mode: CSV of names → XS variable rows (`addVariableRow`) for a team.
+- Bleed/kerf offset for cut outlines; corner-radius presets.
+
+## 10. Open questions
+
+1. **Default material:** pre-cut metal blanks (cut layer off) — correct assumption?
+2. **xTool machine default:** which model should XS target by default (e.g. F1, P2S, M1)?
+3. **`.xs` vs `.xcs`:** README says XS; should we also offer legacy `.xcs` (no processing profiles)?
+4. **Fonts:** OK to bundle 3–4 Google OFL fonts, or do you have preferred faces?
+5. **Single-sided only for v1?**
+6. **Analytics:** add Vercel Web Analytics, or none?
