@@ -164,16 +164,21 @@ Logo upload rules: SVG only, ≤ 200 KB, parsed with `DOMParser`, only `<path>`,
 
 - `createXCS(machine)` → `.setMaterial(...)` (see 3.3) → `.addPath()` per shape with `processing` set per layer → `.toXsBytes()`.
 - Text: shapes keep `sourceText`, so we can emit `.addText()` with a `layoutGlyphText()` layout, giving editable text in xTool Studio. Fall back to paths if that fails.
-- Machine picker (required before XS export), limited to four xTool models. Each maps to an `XTOOL_MACHINES` key in `unofficial-xcs-writer`, which supplies the device id and default power:
+- Machine picker (required before XS export), limited to these xTool models. Each maps to an `XTOOL_MACHINES` key in `unofficial-xcs-writer`, which supplies the device id and default power:
 
-  | Picker label  | `XTOOL_MACHINES` key | Device code     | Verified against a real xTool Studio file |
-  | ------------- | -------------------- | --------------- | ----------------------------------------- |
-  | F1 Ultra      | `F1 Ultra`           | `GS002`         | Not yet (no sample file)                  |
-  | F2 Ultra UV   | `F2 Ultra UV`        | `GS009-CLASS-4` | Yes                                       |
-  | F2 Ultra MOPA | `F2 Ultra`           | `GS004-CLASS-4` | Yes (dual source, power `[60, 40]`)       |
-  | F2            | `F2`                 | `GS006`         | Yes                                       |
+  | Picker label   | `XTOOL_MACHINES` key | `laserModule` | Device code     | Verified against a real xTool Studio file |
+  | -------------- | -------------------- | ------------- | --------------- | ----------------------------------------- |
+  | F1 Ultra       | `F1 Ultra`           | —             | `GS002`         | In the package's samples                  |
+  | F2             | `F2`                 | —             | `GS006`         | Yes                                       |
+  | F2 Ultra MOPA  | `F2 Ultra`           | —             | `GS004-CLASS-4` | Yes (dual source, power `[60, 40]`)       |
+  | F2 Ultra UV    | `F2 Ultra UV`        | —             | `GS009-CLASS-4` | Yes                                       |
+  | X1 – Fiber 30W | `X1`                 | `Fiber 30W`   | `JS001`         | Yes                                       |
+  | X1 – MOPA 60W  | `X1`                 | `MOPA 60W`    | `JS001`         | Yes                                       |
+  | X1 – UV 5W     | `X1`                 | `UV 5W`       | `JS001`         | Yes                                       |
 
-  The list lives in `src/exporters/xtoolMachines.ts` as `{label, machineKey}[]`, so adding a model later is one line. A unit test asserts every `machineKey` exists in `XTOOL_MACHINES`. The last choice is saved in `localStorage`. Note: xTool Studio keeps every machine a project was ever switched to under `devices/`, so tests and debugging should read `project.json` → `activeDeviceId`, not just the first device file.
+  X1 entries need the next `unofficial-xcs-writer` release (X1 + `laserModule` support: RichardMcQuiston01/unofficial-xcs-writer#30). Until it ships, the picker hides them.
+
+  The list lives in `src/exporters/xtoolMachines.ts` as `{label, machineKey, laserModule?}[]`, so adding a model later is one line. A unit test asserts every `machineKey` exists in `XTOOL_MACHINES`. The last choice is saved in `localStorage`. Note: xTool Studio keeps every machine a project was ever switched to under `devices/`, so tests and debugging should read `project.json` → `activeDeviceId`, not just the first device file.
 
 - A visible note under the picker: _processing values are starting points; confirm power/speed before you run._
 - Validate output with `assertXsFormat` in tests.
@@ -196,7 +201,7 @@ Single page, two columns (stacks on mobile):
 1. **Template gallery** — 5 thumbnails rendered live from sample data.
 2. **Form** — fields for the chosen template, font picker (3–4 bundled OFL fonts, e.g. Inter, Playfair Display, Montserrat, Roboto Mono), border/cut toggles, logo upload.
 3. **Preview** — true-aspect SVG, zoom toggle, anodized color swatch (preview only), warnings list (text shrunk, field too long, logo too complex).
-4. **Export panel** — format buttons, xTool machine picker (F1 Ultra, F2 Ultra UV, F2 Ultra MOPA, F2) for XS, zip button.
+4. **Export panel** — format buttons, xTool machine picker (F1 Ultra, F2, F2 Ultra MOPA, F2 Ultra UV, X1 Fiber/MOPA/UV) for XS, zip button.
 5. Footer — Ko-fi donate block, GitHub link, license.
 
 Form state persists in `localStorage` so a refresh does not lose input. Accessibility: labelled inputs, keyboard-reachable gallery, WCAG AA contrast.
