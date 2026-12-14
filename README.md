@@ -11,7 +11,7 @@
 
 ## Overview
 
-Output SVG, DXF, and/or XS files for laser engraving Business Cards.  Choose from one of the available templates, enter the required information, and download the files for use in your laser engraving software such as xTool Studio.
+Output SVG, DXF, and/or XS files for laser engraving Business Cards. Choose from one of the available templates, enter the required information, and download the files for use in your laser engraving software such as xTool Studio.
 
 Exporting to xTool Studio format(xs) available by using the @richardmcquiston01/unofficial-xcs-writer NPM package. Export to Lightburn format(lbrn2) thanks to the @richardmcquiston01/unofficial-lb-writer NPM package.
 
@@ -21,11 +21,36 @@ Exporting to xTool Studio format(xs) available by using the @richardmcquiston01/
 
 ### Prerequisites
 
+- Node.js 22 or newer
+- npm 10 or newer
+
 ### Installation
+
+```bash
+git clone https://github.com/RichardMcQuiston01/congenial-parakeet.git
+cd congenial-parakeet
+npm install
+```
 
 ### Usage
 
+| Command             | What it does                           |
+| ------------------- | -------------------------------------- |
+| `npm run dev`       | Start the app at http://localhost:5173 |
+| `npm run build`     | Type-check and build to `dist/`        |
+| `npm run preview`   | Serve the built app                    |
+| `npm test`          | Run the tests (Vitest)                 |
+| `npm run lint`      | Lint with oxlint                       |
+| `npm run typecheck` | Type-check only                        |
+| `npm run format`    | Format with Prettier                   |
+
+Everything runs in the browser. Nothing you type is uploaded.
+
+The app deploys to Vercel with Vercel Web Analytics. See [docs/PLAN.md](docs/PLAN.md) for the full plan.
+
 ### Examples
+
+Coming with the first templates.
 
 [Back to Top](#table-of-contents)
 

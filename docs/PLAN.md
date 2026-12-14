@@ -259,7 +259,7 @@ Branching follows the repo's git workflow: `feature/<name>` off `dev` → PR to 
 
 | #   | Branch                     | Deliverable                                                                                             |
 | --- | -------------------------- | ------------------------------------------------------------------------------------------------------- |
-| 1   | `feature/scaffold`         | Vite/React/TS/Tailwind, ESLint/Prettier, Vitest, CI, Vercel hookup + Web Analytics, empty page deployed |
+| 1   | `feature/scaffold`         | Vite/React/TS/Tailwind, oxlint/Prettier, Vitest, CI, Vercel hookup + Web Analytics, empty page deployed |
 | 2   | `feature/core-geometry`    | Types, card sizes, fonts → paths, layout helpers, SVG exporter + preview                                |
 | 3   | `feature/template-classic` | Template 1 + form + preview end to end; SVG download                                                    |
 | 4   | `feature/exporters`        | DXF, XS, LBRN2, zip; exporter tests                                                                     |
