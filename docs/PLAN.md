@@ -133,17 +133,17 @@ All three are in the registry from day one, with `enabled: false` on the two fut
 
 Four standard fonts that xTool Studio users already have installed (they ship with Windows and macOS):
 
-| Picker label    | Name written to `.xs` (`fontFamily`) | Bundled outline font (metric-compatible) | License    |
-| --------------- | ------------------------------------ | ---------------------------------------- | ---------- |
-| Arial           | `Arial`                              | Arimo                                    | Apache 2.0 |
-| Times New Roman | `Times New Roman`                    | Tinos                                    | Apache 2.0 |
-| Courier New     | `Courier New`                        | Cousine                                  | Apache 2.0 |
-| Georgia         | `Georgia`                            | Gelasio                                  | OFL 1.1    |
+| Picker label    | Name written to `.xs` (`fontFamily`) | Bundled outline font (metric-compatible) | License |
+| --------------- | ------------------------------------ | ---------------------------------------- | ------- |
+| Arial           | `Arial`                              | Arimo                                    | OFL 1.1 |
+| Times New Roman | `Times New Roman`                    | Tinos                                    | OFL 1.1 |
+| Courier New     | `Courier New`                        | Cousine                                  | OFL 1.1 |
+| Georgia         | `Georgia`                            | Gelasio                                  | OFL 1.1 |
 
 - Arial, Times New Roman, Courier New and Georgia are licensed fonts, so the app can't ship their files. It ships the open fonts in the third column instead. Each has the same letter widths as the font it stands in for, so text lays out the same.
 - **XS:** text is written as an editable text object named with the standard font (e.g. `fontFamily: 'Arial'`), with glyph outlines from the bundled font (`layoutGlyphText`). xTool Studio finds the installed font by name, so the user doesn't have to pick a replacement. `unofficial-xcs-writer` already does this with Arimo for Arial (`loadDefaultFont`).
 - **SVG, DXF, LBRN2:** text is converted to paths, so fonts never need to be installed.
-- Font files live in `public/fonts/` with their license files, loaded on demand.
+- Font files come from the `@fontsource/*` packages (latin subset, 400 and 700 WOFF, licenses ship in each package). Vite `?url` imports give them hashed asset URLs; they are fetched and parsed on demand. The preview chunk (opentype.js) is lazy-loaded.
 
 ## 4. Templates (v1: five)
 
@@ -232,7 +232,7 @@ src/
   features/    qr.ts (vCard + modules → shapes), svgImport.ts (logo sanitizer)
   exporters/   svg.ts, dxf.ts, xs.ts, lbrn2.ts, zip.ts
   ui/          App.tsx, TemplateGallery.tsx, CardForm.tsx, CardPreview.tsx, ExportPanel.tsx
-public/fonts/  Arimo, Tinos, Cousine, Gelasio (.ttf/.woff, with license files)
+(fonts)        @fontsource/arimo, tinos, cousine, gelasio (npm, OFL 1.1)
 tests/         unit + snapshot tests; e2e/ (Playwright)
 docs/          PLAN.md, TEMPLATES.md
 ```

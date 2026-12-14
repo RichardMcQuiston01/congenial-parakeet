@@ -8,3 +8,11 @@
 - Vitest with Testing Library, oxlint, Prettier, and a GitHub Actions CI workflow.
 - Vercel Web Analytics (`@vercel/analytics`).
 - Floating Ko-fi donate card and `.github/FUNDING.yml`.
+- Core geometry model (mm, top-left origin): card sizes, anodized aluminum
+  material, path helpers, curve flattening and bounds.
+- Font registry (Arial, Times New Roman, Courier New, Georgia) with
+  metric-compatible outlines from Arimo, Tinos, Cousine and Gelasio.
+- Text layout helpers: fit-to-width with a minimum cap height, line stacking
+  and layout warnings.
+- SVG exporter (layered export and on-screen preview) and a live card preview
+  with a material color picker.
