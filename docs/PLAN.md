@@ -164,7 +164,7 @@ Logo upload rules: SVG only, ≤ 200 KB, parsed with `DOMParser`, only `<path>`,
 
 - `createXCS(machine)` → `.setMaterial(...)` (see 3.3) → `.addPath()` per shape with `processing` set per layer → `.toXsBytes()`.
 - Text: shapes keep `sourceText`, so we can emit `.addText()` with a `layoutGlyphText()` layout, giving editable text in xTool Studio. Fall back to paths if that fails.
-- Machine picker (required before XS export), limited to these xTool models. Each maps to an `XTOOL_MACHINES` key in `unofficial-xcs-writer`, which supplies the device id and default power:
+- Machine picker, **defaulting to F2 Ultra MOPA**, limited to these xTool models. Each maps to an `XTOOL_MACHINES` key in `unofficial-xcs-writer`, which supplies the device id and default power:
 
   | Picker label   | `XTOOL_MACHINES` key | `laserModule` | Device code     | Verified against a real xTool Studio file |
   | -------------- | -------------------- | ------------- | --------------- | ----------------------------------------- |
@@ -178,7 +178,7 @@ Logo upload rules: SVG only, ≤ 200 KB, parsed with `DOMParser`, only `<path>`,
 
   X1 entries need the next `unofficial-xcs-writer` release (X1 + `laserModule` support: RichardMcQuiston01/unofficial-xcs-writer#30). Until it ships, the picker hides them.
 
-  The list lives in `src/exporters/xtoolMachines.ts` as `{label, machineKey, laserModule?}[]`, so adding a model later is one line. A unit test asserts every `machineKey` exists in `XTOOL_MACHINES`. The last choice is saved in `localStorage`. Note: xTool Studio keeps every machine a project was ever switched to under `devices/`, so tests and debugging should read `project.json` → `activeDeviceId`, not just the first device file.
+  The list lives in `src/exporters/xtoolMachines.ts` as `{label, machineKey, laserModule?}[]`, so adding a model later is one line. A unit test asserts every `machineKey` exists in `XTOOL_MACHINES`. The last choice is saved in `localStorage` and overrides the default on later visits. Note: xTool Studio keeps every machine a project was ever switched to under `devices/`, so tests and debugging should read `project.json` → `activeDeviceId`, not just the first device file.
 
 - A visible note under the picker: _processing values are starting points; confirm power/speed before you run._
 - Validate output with `assertXsFormat` in tests.
@@ -259,7 +259,7 @@ Branching follows the repo's git workflow: `feature/<name>` off `dev` → PR to 
 ## 10. Open questions
 
 1. ~~Default material~~ — decided: 3/64" (1.19 mm) anodized aluminum, cut layer off.
-2. ~~F2 Ultra MOPA mapping~~: decided: `F2 Ultra` (`GS004-CLASS-4`), confirmed from a sample file. Still open: which machine is preselected by default?
+2. ~~F2 Ultra MOPA mapping~~: decided: `F2 Ultra` (`GS004-CLASS-4`), confirmed from a sample file. Default machine: F2 Ultra MOPA.
 3. **`.xs` vs `.xcs`:** README says XS; should we also offer legacy `.xcs` (no processing profiles)?
 4. **Fonts:** OK to bundle 3–4 Google OFL fonts, or do you have preferred faces?
 5. **Single-sided only for v1?**
