@@ -3,6 +3,7 @@ import { CARD_SIZES, DEFAULT_CARD_SIZE_ID } from '../core/cardSizes';
 import { ANODIZED_ALUMINUM, type MaterialColor } from '../core/materials';
 import type { Result } from '../core/result';
 import type { CardDocument } from '../core/types';
+import { importSvgLogo } from '../features/svgImport';
 import { useTemplateFonts, type FontLoader } from '../hooks/useTemplateFonts';
 import { DEFAULT_FIELDS } from '../templates/fields';
 import { DEFAULT_TEMPLATE_ID, TEMPLATES, getTemplate } from '../templates';
@@ -10,6 +11,7 @@ import type { CardFields, TemplateId } from '../templates/types';
 import { CardForm } from './CardForm';
 import { CardPreview } from './CardPreview';
 import { DownloadPanel } from './DownloadPanel';
+import type { LogoState } from './LogoInput';
 import { StepPanel } from './StepPanel';
 
 /** Props for `Workspace`. */
@@ -22,6 +24,10 @@ export function Workspace({ fontLoader }: WorkspaceProps): ReactElement {
   const [templateId, setTemplateId] = useState<TemplateId>(DEFAULT_TEMPLATE_ID);
   const [fields, setFields] = useState<CardFields>(DEFAULT_FIELDS);
   const [includeCutOutline, setIncludeCutOutline] = useState(false);
+  const [logoFile, setLogoFile] = useState<{
+    fileName: string;
+    content: { text: string } | { error: string };
+  } | null>(null);
   const [color, setColor] = useState<MaterialColor>(
     ANODIZED_ALUMINUM.colors[0]
   );
@@ -30,13 +36,34 @@ export function Workspace({ fontLoader }: WorkspaceProps): ReactElement {
   const size = CARD_SIZES[DEFAULT_CARD_SIZE_ID];
   const fontState = useTemplateFonts(fields.fontId, fontLoader);
 
+  const logoImport = useMemo(() => {
+    if (!logoFile) return null;
+    if ('error' in logoFile.content) {
+      return { error: logoFile.content.error, warnings: [], commands: null };
+    }
+    const result = importSvgLogo(logoFile.content.text);
+    return result.ok
+      ? { error: null, ...result.value }
+      : { error: result.error, warnings: [], commands: null };
+  }, [logoFile]);
+  const logo: LogoState | null =
+    logoFile && logoImport
+      ? {
+          fileName: logoFile.fileName,
+          error: logoImport.error,
+          warnings: logoImport.warnings,
+        }
+      : null;
+  const logoCommands = logoImport?.commands ?? null;
+
   const built = useMemo((): Result<CardDocument> | null => {
     if (fontState.status !== 'ready') return null;
     return template.build(fields, size, {
       fonts: fontState.fonts,
       includeCutOutline,
+      logo: logoCommands,
     });
-  }, [template, fields, size, fontState, includeCutOutline]);
+  }, [template, fields, size, fontState, includeCutOutline, logoCommands]);
 
   const doc = built?.ok ? built.value : null;
   let placeholder = 'Loading fonts…';
@@ -78,9 +105,6 @@ export function Workspace({ fontLoader }: WorkspaceProps): ReactElement {
                 </label>
               ))}
             </div>
-            <p className="mt-3 text-sm text-muted">
-              Four more templates are coming soon.
-            </p>
           </fieldset>
         </StepPanel>
         <StepPanel step={2} title="Enter your details">
@@ -90,6 +114,11 @@ export function Workspace({ fontLoader }: WorkspaceProps): ReactElement {
             includeCutOutline={includeCutOutline}
             onFieldsChange={setFields}
             onIncludeCutOutlineChange={setIncludeCutOutline}
+            logo={logo}
+            onLogoSelect={(fileName, content) =>
+              setLogoFile({ fileName, content })
+            }
+            onLogoClear={() => setLogoFile(null)}
           />
         </StepPanel>
         <StepPanel step={3} title="Download">
