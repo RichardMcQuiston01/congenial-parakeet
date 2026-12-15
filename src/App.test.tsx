@@ -4,8 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { App } from './App';
 
 describe('App', () => {
-  it('renders the title and all workflow steps', () => {
+  it('renders the title and all workflow steps', async () => {
     render(<App />);
+    await screen.findByRole('heading', { level: 2, name: /preview/i });
     expect(
       screen.getByRole('heading', {
         level: 1,

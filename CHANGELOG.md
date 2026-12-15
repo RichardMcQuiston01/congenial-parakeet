@@ -16,3 +16,5 @@
   and layout warnings.
 - SVG exporter (layered export and on-screen preview) and a live card preview
   with a material color picker.
+- Classic Centered template, the details form (font picker, scored border and
+  cut outline toggles), layout warnings, and SVG download.

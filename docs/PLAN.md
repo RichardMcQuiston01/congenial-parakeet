@@ -81,13 +81,18 @@ export interface CardDocument {
   warnings: string[]; // e.g. "Company name shrunk to 2.1 mm to fit"
 }
 
-export interface CardTemplate<TFields> {
-  id: string;
+export interface CardTemplate {
+  id: TemplateId;
   name: string;
   description: string;
-  fieldSchema: z.ZodType<TFields>;
-  defaults: TFields;
-  build(fields: TFields, size: CardSize, options: BuildOptions): CardDocument;
+  usedFields: TextFieldKey[]; // shown in the form, in order
+  requiredFields: TextFieldKey[];
+  /** Returns an error when a required field is blank. */
+  build(
+    fields: CardFields,
+    size: CardSize,
+    options: BuildOptions
+  ): Result<CardDocument>;
 }
 ```
 
