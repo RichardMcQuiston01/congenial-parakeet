@@ -1,8 +1,8 @@
-import { boundsOfCommands, linePath, roundedRectPath } from '../core/geometry';
-import { insetRect, stackText, type TextLine } from '../core/layout';
-import { err, ok, type Result } from '../core/result';
-import type { CardDocument, CardShape, CardSize, Rect } from '../core/types';
-import { FIELD_LABELS, missingRequiredFields } from './fields';
+import { linePath } from '../core/geometry';
+import { stackText, type TextLine } from '../core/layout';
+import { ok, type Result } from '../core/result';
+import type { CardDocument, CardSize, Rect } from '../core/types';
+import { finishCard, startCard, topOf } from './common';
 import type {
   BuildOptions,
   CardFields,
@@ -10,11 +10,11 @@ import type {
   TextFieldKey,
 } from './types';
 
-/** Distance from the card edge to the scored border (mm). */
-export const BORDER_INSET_MM = 3;
-/** Distance from the card edge to text, with and without a border (mm). */
-export const CONTENT_INSET_WITH_BORDER_MM = 6;
-export const CONTENT_INSET_MM = 5;
+export {
+  BORDER_INSET_MM,
+  CONTENT_INSET_MM,
+  CONTENT_INSET_WITH_BORDER_MM,
+} from './common';
 
 const NAME_SIZE_MM = 6;
 const TITLE_SIZE_MM = 3;
@@ -54,27 +54,10 @@ function buildClassicCentered(
   size: CardSize,
   options: BuildOptions
 ): Result<CardDocument> {
-  const missing = missingRequiredFields(fields, REQUIRED_FIELDS);
-  if (missing.length > 0) {
-    const names = missing.map((key) => FIELD_LABELS[key]).join(', ');
-    return err(`Enter the required field: ${names}.`);
-  }
-
-  const { regular, bold } = options.fonts;
-  const card: Rect = { x: 0, y: 0, width: size.widthMm, height: size.heightMm };
-  const content = insetRect(
-    card,
-    fields.showBorder ? CONTENT_INSET_WITH_BORDER_MM : CONTENT_INSET_MM
-  );
-  const plain = {
-    fontId: fields.fontId,
-    weight: 'regular',
-    font: regular,
-  } as const;
-  const strong = { fontId: fields.fontId, weight: 'bold', font: bold } as const;
-
-  const shapes: CardShape[] = [];
-  const warnings: string[] = [];
+  const started = startCard(fields, size, options, REQUIRED_FIELDS);
+  if (!started.ok) return started;
+  const frame = started.value;
+  const { content, plain, strong } = frame;
 
   const contacts = stackText(
     [
@@ -121,55 +104,18 @@ function buildClassicCentered(
     valign: 'middle',
   });
 
-  if (fields.showBorder) {
-    const border = insetRect(card, BORDER_INSET_MM);
-    shapes.push({
-      id: 'border',
-      layer: 'score',
-      commands: roundedRectPath(border, Math.max(0.8, size.cornerRadiusMm - 2)),
-    });
-  }
   if (contactTop !== null) {
     const ruleY = contactTop - RULE_ZONE_MM / 2;
     const half = Math.min(RULE_MAX_WIDTH_MM, content.width * 0.4) / 2;
     const centerX = content.x + content.width / 2;
-    shapes.push({
+    frame.shapes.push({
       id: 'rule',
       layer: 'score',
       commands: linePath(centerX - half, ruleY, centerX + half, ruleY),
     });
   }
-  shapes.push(...header.shapes, ...contacts.shapes);
-  warnings.push(...header.warnings, ...contacts.warnings);
-
-  if (options.includeCutOutline) {
-    shapes.push({
-      id: 'outline',
-      layer: 'cut',
-      commands: roundedRectPath(card, size.cornerRadiusMm),
-    });
-  }
-
-  return ok({
-    size,
-    shapes,
-    warnings: warnings.map((warning) => labelWarning(warning)),
-  });
-}
-
-/** Top edge of a group of shapes, or null when there are none. */
-function topOf(shapes: readonly CardShape[]): number | null {
-  let top: number | null = null;
-  for (const shape of shapes) {
-    const bounds = boundsOfCommands(shape.commands);
-    if (bounds && (top === null || bounds.y < top)) top = bounds.y;
-  }
-  return top;
-}
-
-/** Replaces field keys in layout warnings with their form labels. */
-function labelWarning(warning: string): string {
-  return warning.replace(/"(\w+)"/g, (match, key: string) =>
-    key in FIELD_LABELS ? FIELD_LABELS[key as TextFieldKey] : match
+  frame.shapes.push(...header.shapes, ...contacts.shapes);
+  return ok(
+    finishCard(size, frame, [...header.warnings, ...contacts.warnings], options)
   );
 }
