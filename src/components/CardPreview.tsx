@@ -1,82 +1,46 @@
-import type { Font } from 'opentype.js';
-import { useEffect, useMemo, useState, type ReactElement } from 'react';
-import { CARD_SIZES, DEFAULT_CARD_SIZE_ID } from '../core/cardSizes';
-import { loadFont } from '../core/fonts';
-import { ANODIZED_ALUMINUM } from '../core/materials';
-import type { Result } from '../core/result';
-import type { FontId, FontWeight } from '../core/types';
+import { useMemo, type ReactElement } from 'react';
+import { ANODIZED_ALUMINUM, type MaterialColor } from '../core/materials';
+import type { CardDocument, CardSize } from '../core/types';
 import { documentToSvg } from '../exporters/svg';
-import { buildSampleDocument, type SampleFonts } from '../templates/sample';
-
-/** Loads one font; injectable for tests. */
-export type FontLoader = (
-  id: FontId,
-  weight: FontWeight
-) => Promise<Result<Font>>;
 
 /** Props for `CardPreview`. */
 interface CardPreviewProps {
-  readonly fontLoader?: FontLoader;
+  readonly size: CardSize;
+  readonly doc: CardDocument | null;
+  /** Shown instead of the card when `doc` is null. */
+  readonly placeholder: string;
+  /** True when `placeholder` describes a failure. */
+  readonly isError: boolean;
+  readonly color: MaterialColor;
+  readonly onColorChange: (color: MaterialColor) => void;
 }
 
-type LoadState =
-  | { readonly status: 'loading' }
-  | { readonly status: 'error'; readonly message: string }
-  | { readonly status: 'ready'; readonly fonts: SampleFonts };
-
-/** Live card preview with a material color picker. */
+/** True-aspect card preview, material color picker and layout warnings. */
 export function CardPreview({
-  fontLoader = loadFont,
+  size,
+  doc,
+  placeholder,
+  isError,
+  color,
+  onColorChange,
 }: CardPreviewProps): ReactElement {
-  const [state, setState] = useState<LoadState>({ status: 'loading' });
-  const [colorId, setColorId] = useState(ANODIZED_ALUMINUM.colors[0].id);
-  const size = CARD_SIZES[DEFAULT_CARD_SIZE_ID];
-  const color =
-    ANODIZED_ALUMINUM.colors.find((c) => c.id === colorId) ??
-    ANODIZED_ALUMINUM.colors[0];
-
-  useEffect(() => {
-    let cancelled = false;
-    void Promise.all([
-      fontLoader('arial', 'regular'),
-      fontLoader('arial', 'bold'),
-    ]).then(([regular, bold]) => {
-      if (cancelled) return;
-      if (!regular.ok || !bold.ok) {
-        const message = !regular.ok
-          ? regular.error
-          : !bold.ok
-            ? bold.error
-            : '';
-        setState({ status: 'error', message });
-        return;
-      }
-      setState({
-        status: 'ready',
-        fonts: { regular: regular.value, bold: bold.value },
-      });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [fontLoader]);
-
-  const svg = useMemo(() => {
-    if (state.status !== 'ready') return null;
-    const doc = buildSampleDocument(size, state.fonts);
-    // Safe to inject: text is converted to path data (numbers only) and
-    // the title is XML-escaped.
-    return documentToSvg(doc, {
-      mode: 'preview',
-      color,
-      title: `Sample business card on ${color.label.toLowerCase()} anodized aluminum`,
-    });
-  }, [state, size, color]);
+  const svg = useMemo(
+    () =>
+      doc &&
+      // Safe to inject: text is path data (numbers only) and the title is
+      // XML-escaped.
+      documentToSvg(doc, {
+        mode: 'preview',
+        color,
+        title: `Business card preview on ${color.label.toLowerCase()} anodized aluminum`,
+      }),
+    [doc, color]
+  );
 
   return (
     <div>
       <div
-        className="mt-4 flex w-full items-center justify-center text-sm text-muted"
+        className="mt-4 flex w-full items-center justify-center text-center text-sm text-muted"
         style={{ aspectRatio: `${size.widthMm} / ${size.heightMm}` }}
       >
         {svg ? (
@@ -84,12 +48,21 @@ export function CardPreview({
             className="w-full drop-shadow-md [&>svg]:block [&>svg]:h-auto [&>svg]:w-full"
             dangerouslySetInnerHTML={{ __html: svg }}
           />
-        ) : state.status === 'error' ? (
-          <p role="alert">Preview unavailable: {state.message}</p>
         ) : (
-          <p>Loading preview…</p>
+          <p role={isError ? 'alert' : 'status'}>{placeholder}</p>
         )}
       </div>
+
+      {doc && doc.warnings.length > 0 && (
+        <ul
+          aria-label="Layout warnings"
+          className="mt-4 list-inside list-disc rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+        >
+          {doc.warnings.map((warning) => (
+            <li key={warning}>{warning}</li>
+          ))}
+        </ul>
+      )}
 
       <fieldset className="mt-4">
         <legend className="text-sm font-medium">
@@ -105,8 +78,8 @@ export function CardPreview({
                 type="radio"
                 name="card-color"
                 value={option.id}
-                checked={option.id === colorId}
-                onChange={() => setColorId(option.id)}
+                checked={option.id === color.id}
+                onChange={() => onColorChange(option)}
                 className="sr-only"
               />
               <span
