@@ -95,6 +95,7 @@ export function Workspace({ fontLoader }: WorkspaceProps): ReactElement {
         <StepPanel step={3} title="Download">
           <DownloadPanel
             doc={doc}
+            fonts={fontState.status === 'ready' ? fontState.fonts : null}
             templateId={templateId}
             fullName={fields.fullName}
           />

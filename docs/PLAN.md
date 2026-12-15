@@ -7,7 +7,7 @@ A browser app, deployed on Vercel. The user picks a business card template, fill
 | Format   | Target software           | How it is made                                                    |
 | -------- | ------------------------- | ----------------------------------------------------------------- |
 | `.svg`   | Any (LightBurn, Inkscape) | Our own SVG serializer, text converted to paths                   |
-| `.dxf`   | Any CAD/laser software    | Our own DXF writer (R12/AC1009-safe `LWPOLYLINE`s)                |
+| `.dxf`   | Any CAD/laser software    | Our own DXF writer (R12/AC1009 `POLYLINE`s)                       |
 | `.xs`    | xTool Studio              | `@richardmcquiston01/unofficial-xcs-writer` (`createXCS`)         |
 | `.lbrn2` | LightBurn                 | `@richardmcquiston01/unofficial-lb-writer` (`createLbrn2Project`) |
 
@@ -178,7 +178,7 @@ Logo upload rules: SVG only, ≤ 200 KB, parsed with `DOMParser`, only `<path>`,
 
 ### 5.2 DXF
 
-- Small in-house writer (~150 lines): header with `$INSUNITS = 4` (mm), one DXF layer per `LayerKind`, curves flattened to `LWPOLYLINE` with a 0.02 mm chord tolerance, y-axis flipped (DXF is y-up).
+- Small in-house writer (`src/exporters/dxf.ts`): AutoCAD R12 (`AC1009`), which needs no object handles and opens in nearly every laser and CAD program. Header with `$INSUNITS = 4` (mm), one DXF layer per `LayerKind` (`ENGRAVE` 7, `SCORE` 5 blue, `CUT` 1 red), curves flattened to `POLYLINE`/`VERTEX` with a 0.02 mm chord tolerance, y-axis flipped (DXF is y-up).
 - Verified in tests by parsing with `dxf-parser` (dev dependency only).
 - Engrave fills are closed polylines; the laser software applies the fill.
 
@@ -198,21 +198,25 @@ Logo upload rules: SVG only, ≤ 200 KB, parsed with `DOMParser`, only `<path>`,
   | X1 – MOPA 60W  | `X1`                 | `MOPA 60W`    | `JS001`         | Yes                                       |
   | X1 – UV 5W     | `X1`                 | `UV 5W`       | `JS001`         | Yes                                       |
 
-  X1 entries need the next `unofficial-xcs-writer` release (X1 + `laserModule` support: RichardMcQuiston01/unofficial-xcs-writer#30). Until it ships, the picker hides them.
+  X1 entries use `unofficial-xcs-writer` 0.11.0 (X1 + `laserModule` support). The dual-source F-series machines also set `processingLightSource: 'red'` (xTool's name for the fiber/IR/MOPA source) so anodized aluminum isn't run on the diode.
 
   The list lives in `src/exporters/xtoolMachines.ts` as `{label, machineKey, laserModule?}[]`, so adding a model later is one line. A unit test asserts every `machineKey` exists in `XTOOL_MACHINES`. The last choice is saved in `localStorage` and overrides the default on later visits. Note: xTool Studio keeps every machine a project was ever switched to under `devices/`, so tests and debugging should read `project.json` → `activeDeviceId`, not just the first device file.
 
 - A visible note under the picker: _processing values are starting points; confirm power/speed before you run._
+- Starting values (`XS_PROCESSING` in `src/exporters/xs.ts`): engrave `FILL_VECTOR_ENGRAVING` power 20 %, 2000 mm/s, density 180 (from a real X1 fill profile); score `VECTOR_ENGRAVING` 20 %, 1000 mm/s; cut `VECTOR_CUTTING` at xTool's own new-profile defaults (1 %, 16 mm/s), so it does nothing until the user sets it.
+- Known limitation: xcs-writer always writes `fontSubfamily: "Regular"`, so bold text carries bold outlines but a Regular style. Editing that text in xTool Studio re-renders it in the regular weight.
 - Validate output with `assertXsFormat` in tests.
 
 ### 5.4 LBRN2 (LightBurn)
 
-- `createLbrn2Project()` → one `addCutSetting` per layer (fill vs line) → `pathShape()` per shape → `toXml()`.
+- `createLbrn2Project()` → `addCutSetting` for all three layers, always in order so they land on LightBurn layers 00/01/02 → `toXml()`.
+- Shapes are flattened (0.02 mm) and y-flipped. The package's `pathShape` only writes open polylines, and LightBurn won't fill an open shape, so the exporter writes its own closed `<Shape Type="Path">` (a final segment back to vertex 0) with the package's `fmt`/`xform` helpers and inserts them before `</LightBurnProject>`.
+- Starting values: engrave Scan 20 % / 100 mm/s, score Cut 20 % / 50 mm/s, cut Cut 20 % / 10 mm/s.
 - Validate with `assertLbrn2Format` in tests.
 
 ### 5.5 Download
 
-- Per-format buttons plus "Download all (.zip)".
+- Per-format buttons plus "Download all (.zip)" (fflate). The exporters load on the first click.
 - File name: `business-card-{template}-{slugified-name}.{ext}`.
 - Every exporter returns `{ok: true, data} | {ok: false, error: string}`; the UI shows the error and keeps the other formats working.
 

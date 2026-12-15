@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readTestFontBytes, requireTestFont } from '../test/fonts';
 import {
   FONTS,
+  closeContours,
   capHeightRatio,
   clearFontCache,
   loadFont,
@@ -80,5 +81,33 @@ describe('fonts', () => {
     const second = await loadFont('courier', 'regular', fetchFn);
     expect(first.ok && second.ok).toBe(true);
     expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes every glyph contour', () => {
+    const font = requireTestFont('arial', 'regular');
+    const { commands } = textToPath(font, 'Bob @8', {
+      x: 0,
+      baselineY: 10,
+      sizeMm: 5,
+      align: 'left',
+    });
+    const moves = commands.filter((c) => c.type === 'M').length;
+    const closes = commands.filter((c) => c.type === 'Z').length;
+    expect(moves).toBeGreaterThan(5);
+    expect(closes).toBe(moves);
+    for (const [i, c] of commands.entries()) {
+      if (c.type === 'M' && i > 0) expect(commands[i - 1].type).toBe('Z');
+    }
+  });
+
+  it('leaves already-closed contours alone', () => {
+    const square = [
+      { type: 'M', x: 0, y: 0 },
+      { type: 'L', x: 1, y: 0 },
+      { type: 'L', x: 1, y: 1 },
+      { type: 'Z' },
+    ] as const;
+    expect(closeContours(square)).toEqual(square);
+    expect(closeContours([{ type: 'Z' }])).toEqual([]);
   });
 });

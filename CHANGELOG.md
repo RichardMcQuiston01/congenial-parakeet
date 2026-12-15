@@ -18,3 +18,12 @@
   with a material color picker.
 - Classic Centered template, the details form (font picker, scored border and
   cut outline toggles), layout warnings, and SVG download.
+- DXF (R12), xTool Studio (.xs) and LightBurn (.lbrn2) exporters, and
+  "Download all (.zip)".
+- xTool machine picker (F1 Ultra, F2, F2 Ultra MOPA, F2 Ultra UV, X1 Fiber,
+  MOPA and UV); the choice is remembered.
+
+### Fixed
+
+- Glyph outlines are now explicitly closed, so text fills correctly in DXF and
+  LightBurn.

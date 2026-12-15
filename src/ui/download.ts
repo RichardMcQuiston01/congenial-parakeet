@@ -3,11 +3,13 @@ import { err, ok, type Result } from '../core/result';
 /** Saves `content` as a file through a temporary object URL. */
 export function downloadFile(
   fileName: string,
-  content: string,
+  content: string | Uint8Array,
   mimeType: string
 ): Result<void> {
   try {
-    const url = URL.createObjectURL(new Blob([content], { type: mimeType }));
+    const url = URL.createObjectURL(
+      new Blob([content as BlobPart], { type: mimeType })
+    );
     const link = document.createElement('a');
     link.href = url;
     link.download = fileName;

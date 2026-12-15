@@ -93,7 +93,7 @@ export function flattenCommands(
         break;
       case 'L':
         pen = { x: command.x, y: command.y };
-        current.push(pen);
+        if (!samePoint(current.at(-1), pen)) current.push(pen);
         break;
       case 'Q': {
         const end = { x: command.x, y: command.y };
@@ -154,6 +154,10 @@ function subdivideCubic(
   const mid = lerp(p012, p123, 0.5);
   subdivideCubic(p0, p01, p012, mid, tolerance, out, depth + 1);
   subdivideCubic(mid, p123, p23, p3, tolerance, out, depth + 1);
+}
+
+function samePoint(a: Point | undefined, b: Point): boolean {
+  return a !== undefined && a.x === b.x && a.y === b.y;
 }
 
 function lerp(a: Point, b: Point, t: number): Point {
