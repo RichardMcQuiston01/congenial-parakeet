@@ -22,6 +22,11 @@
   "Download all (.zip)".
 - xTool machine picker (F1 Ultra, F2, F2 Ultra MOPA, F2 Ultra UV, X1 Fiber,
   MOPA and UV); the choice is remembered.
+- Modern Split, Logo Badge, Monogram Minimal and QR Contact templates.
+- SVG logo upload for Logo Badge (paths and basic shapes, transforms and arcs);
+  initials in a scored circle when there is no logo.
+- Vector QR code holding a vCard 3.0 or the website, engraved inverted for
+  anodized metal.
 
 ### Fixed
 

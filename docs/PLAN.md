@@ -154,7 +154,7 @@ Four standard fonts that xTool Studio users already have installed (they ship wi
 
 All templates share one field set, so switching templates keeps what the user typed. Each template marks which fields it uses and which are required.
 
-Shared fields: `fullName`\*, `jobTitle`, `company`, `phone`, `email`, `website`, `addressLine`, `logoSvg` (upload), `fontId`, `showBorder`.
+Shared fields: `fullName`\*, `jobTitle`, `company`, `phone`, `email`, `website`, `addressLine`, `fontId`, `showBorder`, `qrContent` (`vcard` or `website`). The logo is not a field: the uploaded SVG is kept in app state and passed to the template as `BuildOptions.logo`.
 
 | #   | Template             | Layout                                                                                                                                                  | Uses                                        |
 | --- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
@@ -162,11 +162,13 @@ Shared fields: `fullName`\*, `jobTitle`, `company`, `phone`, `email`, `website`,
 | 2   | **Modern Split**     | Vertical scored rule at ~40% width. Left: name + title stacked bottom-left. Right: contact lines right-aligned.                                         | name, title, phone, email, website, address |
 | 3   | **Logo Badge**       | Left third: uploaded SVG logo (scaled to fit), or an auto monogram (initials in a circle) when no logo is given. Right: name, title, company, contacts. | all                                         |
 | 4   | **Monogram Minimal** | Large engraved initials top-left as a design element; name and one contact line small, bottom-right. Strong negative space for metal cards.             | name, title, email _or_ website             |
-| 5   | **QR Contact**       | Left two-thirds: name, title, contacts. Right: vector QR code holding a vCard 3.0 (or just the website URL, user's choice).                             | name, title, company, phone, email, website |
+| 5   | **QR Contact**       | Left three-fifths: name, title, contacts. Right: vector QR code holding a vCard 3.0 (or just the website URL, user's choice).                           | name, title, company, phone, email, website |
 
 Build order: 1 → 2 → 5 → 3 → 4. Template 1 proves the pipeline; 5 adds the QR code; 3 adds SVG import, the riskiest part.
 
-Logo upload rules: SVG only, ≤ 200 KB, parsed with `DOMParser`, only `<path>`, `<rect>`, `<circle>`, `<ellipse>`, `<polygon>`, `<polyline>` kept (scripts and external refs dropped), converted to `PathCommand[]`, scaled to fit its box.
+Logo upload rules: SVG only, ≤ 200 KB, parsed with `DOMParser`, only `<path>`, `<rect>`, `<circle>`, `<ellipse>`, `<polygon>`, `<polyline>` kept (scripts and external refs dropped), converted to `PathCommand[]`, scaled to fit its box. Group and element `transform`s are applied, arcs become cubic curves, and `fill="none"` shapes, `<text>`, `<image>` and `<use>` are skipped with a warning (convert text to outlines first). At most 20,000 path commands.
+
+QR codes: `qrcode-generator`, error correction M, the text encoded as UTF-8 bytes. Anodized aluminum engraves light on dark, so the laser engraves the **light** modules and a 2-module quiet zone; the untouched dark anodizing forms the dark modules. Light modules are merged into horizontal runs to keep the file small. A warning appears when a module is under 0.4 mm. Tests decode the engraved pattern with `jsqr`.
 
 ## 5. Export details
 
