@@ -7,7 +7,7 @@ A browser app, deployed on Vercel. The user picks a business card template, fill
 | Format   | Target software           | How it is made                                                    |
 | -------- | ------------------------- | ----------------------------------------------------------------- |
 | `.svg`   | Any (LightBurn, Inkscape) | Our own SVG serializer, text converted to paths                   |
-| `.dxf`   | Any CAD/laser software    | Our own DXF writer (R12/AC1009 `POLYLINE`s)                        |
+| `.dxf`   | Any CAD/laser software    | Our own DXF writer (R12/AC1009 `POLYLINE`s)                       |
 | `.xs`    | xTool Studio              | `@richardmcquiston01/unofficial-xcs-writer` (`createXCS`)         |
 | `.lbrn2` | LightBurn                 | `@richardmcquiston01/unofficial-lb-writer` (`createLbrn2Project`) |
 
