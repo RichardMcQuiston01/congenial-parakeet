@@ -202,5 +202,28 @@ export function textToPath(
         return { type: 'Z' };
     }
   });
-  return { commands, width, missingGlyphs };
+  return { commands: closeContours(commands), width, missingGlyphs };
+}
+
+/**
+ * Glyph contours are always closed, but opentype.js does not always end
+ * them with Z. SVG fills close them implicitly; DXF and LightBurn do not,
+ * so make it explicit: a Z before every M that follows an open contour,
+ * and at the end.
+ */
+export function closeContours(commands: readonly PathCommand[]): PathCommand[] {
+  const closed: PathCommand[] = [];
+  let open = false;
+  for (const command of commands) {
+    if (command.type === 'M' && open) closed.push({ type: 'Z' });
+    if (command.type === 'Z') {
+      if (!open) continue;
+      open = false;
+    } else {
+      open = true;
+    }
+    closed.push(command);
+  }
+  if (open) closed.push({ type: 'Z' });
+  return closed;
 }

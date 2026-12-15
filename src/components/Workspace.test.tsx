@@ -47,9 +47,15 @@ describe('Workspace', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Enter the required field: Full name.'
     );
-    expect(
-      screen.getByRole('button', { name: /download svg/i })
-    ).toBeDisabled();
+    for (const name of [
+      /^svg$/i,
+      /\.xs/i,
+      /\.lbrn2/i,
+      /^dxf$/i,
+      /download all/i,
+    ]) {
+      expect(screen.getByRole('button', { name })).toBeDisabled();
+    }
   });
 
   it('reloads fonts when the font changes', async () => {
@@ -91,11 +97,9 @@ describe('Workspace', () => {
     render(<Workspace fontLoader={testLoader} />);
     await findCard();
     await userEvent.click(screen.getByLabelText(/cut outline/i));
-    await userEvent.click(
-      screen.getByRole('button', { name: /download svg/i })
-    );
+    await userEvent.click(screen.getByRole('button', { name: /^svg$/i }));
 
-    expect(click).toHaveBeenCalledOnce();
+    await waitFor(() => expect(click).toHaveBeenCalledOnce());
     const blob = (createObjectURL.mock.calls[0] as unknown as [Blob])[0];
     const svg = await blob.text();
     expect(svg).toContain('width="88.9mm"');
