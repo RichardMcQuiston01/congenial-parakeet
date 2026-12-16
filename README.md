@@ -84,7 +84,8 @@ Use your own logo:
 
 1. Choose **Logo Badge**.
 2. Upload an SVG file of 200 KB or less.
-3. Convert any text in the logo to outlines first. The app skips text.
+3. Lines and outlines engrave at their full width.
+4. Text uses the font saved inside the SVG. If the file has no font, the app uses the closest of its four fonts and tells you.
 
 [Back to Top](#table-of-contents)
 
@@ -96,7 +97,7 @@ Use your own logo:
 - **Three layers:** engrave (filled), score (lines), and an optional cut outline.
 - **Seven xTool machines** for `.xs` files, from the F1 Ultra to the X1.
 - **Vector QR code** with a contact card (vCard) or your website.
-- **SVG logo upload** for the Logo Badge template.
+- **SVG logo upload** for the Logo Badge template. Lines and text are turned into shapes the laser can fill.
 - **Saved in your browser,** so a refresh keeps your work.
 
 See [Laser Files](./LASER_FILES.md) for the file formats, machines, starting settings, and known limits.

@@ -19,12 +19,14 @@ Everything runs client-side. No user data leaves the browser, so there is no bac
 | ------------- | ------------------------------------------- | ------------------------------------------------------------------------- |
 | App           | **Vite + React + TypeScript**               | No backend is needed, so a static SPA is simpler and cheaper than Next.js |
 | Styling       | Tailwind CSS                                | Stack default                                                             |
-| Forms         | `react-hook-form` + `zod`                   | Typed field schemas per template, inline errors                           |
+| Forms         | Plain React state                           | A handful of fields; no form library needed                               |
 | Fonts → paths | `opentype.js` (already a dep of xcs-writer) | Text becomes vector outlines; see 3.6 for the four fonts                  |
 | QR codes      | `qrcode-generator` (module matrix only)     | We draw the modules as vector squares ourselves                           |
 | Zip download  | `fflate` (already a dep of xcs-writer)      | "Download all" as one `.zip`                                              |
+| Logo strokes  | `clipper2-ts` (loaded on demand)            | Widens strokes into filled outlines and merges overlaps                   |
+| Logo fonts    | `woff2-encoder/decompress` (on demand)      | Unpacks WOFF2 fonts embedded in uploaded logos                            |
 | Analytics     | `@vercel/analytics` (`<Analytics />`)       | Cookieless page views; enabled in the Vercel project's Analytics tab      |
-| Tests         | Vitest + Playwright                         | Unit/snapshot + one e2e smoke test                                        |
+| Tests         | Vitest + Testing Library, Playwright + axe  | Unit, component and snapshot tests; browser and accessibility tests       |
 | Hosting       | Vercel (static, Git integration)            | Preview deploy per PR, production from `main`                             |
 
 ## 3. Architecture
@@ -166,7 +168,7 @@ Shared fields: `fullName`\*, `jobTitle`, `company`, `phone`, `email`, `website`,
 
 Build order: 1 → 2 → 5 → 3 → 4. Template 1 proves the pipeline; 5 adds the QR code; 3 adds SVG import, the riskiest part.
 
-Logo upload rules: SVG only, ≤ 200 KB, parsed with `DOMParser`, only `<path>`, `<rect>`, `<circle>`, `<ellipse>`, `<polygon>`, `<polyline>` kept (scripts and external refs dropped), converted to `PathCommand[]`, scaled to fit its box. Group and element `transform`s are applied, arcs become cubic curves, and `fill="none"` shapes, `<text>`, `<image>` and `<use>` are skipped with a warning (convert text to outlines first). At most 20,000 path commands.
+Logo upload rules: SVG only, ≤ 200 KB, parsed with `DOMParser`; `<path>`, `<rect>`, `<circle>`, `<ellipse>`, `<line>`, `<polygon>`, `<polyline>` and `<text>` are kept (scripts and external refs dropped), converted to `PathCommand[]`, scaled to fit its box. Group and element `transform`s are applied and arcs become cubic curves. Styles come from presentation attributes, the `style` attribute and simple `<style>` rules (tag, `.class`, `#id`), with inheritance. Strokes are widened into filled outlines with Clipper2 (`clipper2-ts`, loaded only when needed), honouring width, caps, joins and miter limit; when a logo has strokes, every shape is then merged into non-overlapping outlines so even-odd laser fills leave no holes. Text (`<tspan>`, `<textPath>`, letter-spacing, text-anchor) is drawn with the logo's embedded `@font-face` font (data: URLs only; WOFF2 is unpacked with `woff2-encoder`, loaded only when needed), else the closest of the four app fonts with a warning. `<image>` and `<use>` are skipped with a warning. At most 20,000 path commands.
 
 QR codes: `qrcode-generator`, error correction M, the text encoded as UTF-8 bytes. Anodized aluminum engraves light on dark, so the laser engraves the **light** modules and a 2-module quiet zone; the untouched dark anodizing forms the dark modules. Light modules are merged into horizontal runs to keep the file small. A warning appears when a module is under 0.4 mm. Tests decode the engraved pattern with `jsqr`.
 
@@ -242,22 +244,27 @@ The donate card shows in full only on screens at least 112rem (1792 px) wide, wh
 
 ```
 src/
-  core/        types.ts, cardSizes.ts, geometry.ts (transform, bbox, flatten), layout.ts, fonts.ts
-  templates/   classicCentered.ts, modernSplit.ts, logoBadge.ts, monogramMinimal.ts, qrContact.ts, index.ts
-  features/    qr.ts (vCard + modules → shapes), svgImport.ts (logo sanitizer)
-  exporters/   svg.ts, dxf.ts, xs.ts, lbrn2.ts, zip.ts
-  ui/          App.tsx, TemplateGallery.tsx, CardForm.tsx, CardPreview.tsx, ExportPanel.tsx
+  App.tsx      header, footer, analytics
+  core/        types.ts, cardSizes.ts, materials.ts, geometry.ts (transform, bbox, flatten), layout.ts, fonts.ts, fileName.ts
+  templates/   classicCentered.ts, modernSplit.ts, logoBadge.ts, monogramMinimal.ts, qrContact.ts, common.ts, fields.ts, index.ts
+  features/    qr.ts, vcard.ts, svgPath.ts, svgImport.ts (logo import), svgStyle.ts, svgText.ts, strokeOutline.ts
+  exporters/   svg.ts, dxf.ts, xs.ts, lbrn2.ts, zip.ts, xtoolMachines.ts
+  components/  Workspace.tsx, StepPanel.tsx, TemplateGallery.tsx, CardForm.tsx, LogoInput.tsx, CardPreview.tsx, DownloadPanel.tsx, DonateCard.tsx
+  hooks/       useTemplateFonts.ts
+  ui/          savedWorkspace.ts (localStorage), download.ts
+  test/        test helpers (fonts, sample document)
 (fonts)        @fontsource/arimo, tinos, cousine, gelasio (npm, OFL 1.1)
-tests/         unit + snapshot tests; e2e/ (Playwright)
-docs/          PLAN.md, TEMPLATES.md
+e2e/           Playwright browser tests
+docs/          PLAN.md, images/
+Unit tests sit next to the code they test (*.test.ts, *.test.tsx).
 ```
 
 ## 8. Testing
 
-- **Unit:** geometry (flatten, transform, bbox), `fitTextToWidth`, vCard string, SVG sanitizer (rejects scripts/external refs).
+- **Unit:** geometry (flatten, transform, bbox), `fitTextToWidth`, vCard string, logo import (rejects scripts and external refs; strokes, CSS classes, text, `<textPath>`, embedded TTF/WOFF/WOFF2 fonts).
 - **Snapshot:** every template × every registered size → SVG snapshot; assert no shape leaves the safe area.
 - **Exporters:** XS passes `assertXsFormat`; LBRN2 passes `assertLbrn2Format`; DXF parses with `dxf-parser` and has the expected layers and units.
-- **E2E (Playwright, `npm run test:e2e`):** for each template, fill the form and download each format (file is non-empty); saved state survives a reload; logo upload; keyboard-only template choice and download; axe WCAG 2.1 A/AA scan; donate card never covers the preview at common desktop sizes; no horizontal scroll on a phone.
+- **E2E (Playwright, `npm run test:e2e`):** for each template, fill the form and download each format (file is non-empty); saved state survives a reload; logo upload, including a logo with strokes and text in an embedded WOFF2 font; keyboard-only template choice and download; axe WCAG 2.1 A/AA scan; donate card never covers the preview at common desktop sizes; no horizontal scroll on a phone.
 - **Manual:** open one file of each format in xTool Studio and LightBurn and do one real test engrave before calling v1 done.
 
 ## 9. Delivery and deployment
@@ -266,7 +273,7 @@ Branching follows the repo's git workflow: `feature/<name>` off `dev` → PR to 
 
 1. Create `dev` from `main`.
 2. Connect the repo to Vercel (framework preset **Vite**, build `npm run build`, output `dist`). Production branch `main`; every PR gets a preview URL.
-3. GitHub Actions: `lint`, `typecheck`, `test` on every PR.
+3. GitHub Actions on every PR: `format:check`, `lint`, `typecheck`, `test` and `build`, then the Playwright browser tests.
 4. No environment variables are needed for v1.
 5. Analytics: add `@vercel/analytics` and render `<Analytics />` in `App.tsx`, then enable Web Analytics in the Vercel project settings (one toggle). It is cookieless, so no consent banner is needed.
 
