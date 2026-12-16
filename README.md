@@ -47,8 +47,8 @@ npm run dev
 
 Then open http://localhost:5173 and follow the three steps:
 
-1. Choose a template.
-2. Enter your details. Only the full name is required.
+1. Choose a template. Clicking one opens the next step.
+2. Enter your details. Only the full name is required. Then click **Next: Download**.
 3. Pick your xTool machine and download a file.
 
 Check the preview for warnings before you engrave. A warning means some text was shrunk or does not fit.
