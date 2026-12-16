@@ -37,6 +37,10 @@
 
 ### Changed
 
+- README rewritten with a screenshot, usage steps, examples and features.
+  Format, machine, settings and limits details moved to `LASER_FILES.md`;
+  `ROADMAP.md` now lists planned ideas.
+
 - The donate card starts as a small "Support this project" pill unless the
   screen is wide enough to show it beside the app.
 
