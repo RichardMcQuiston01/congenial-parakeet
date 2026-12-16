@@ -25,12 +25,23 @@ describe('App', () => {
     }
   });
 
-  it('shows the donate card and keeps it dismissed after reload', async () => {
+  it('expands and minimizes the donate card, and hides it for good', async () => {
     const { unmount } = render(<App />);
-    const dismiss = await screen.findByRole('button', {
-      name: /dismiss support message/i,
+    // jsdom has no matchMedia, so the card starts collapsed.
+    const open = await screen.findByRole('button', {
+      name: /support this project/i,
     });
-    await userEvent.click(dismiss);
+    expect(open).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(open);
+    expect(
+      screen.getByRole('link', { name: /support on ko-fi/i })
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: /minimize support message/i })
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: /hide support message/i })
+    );
     expect(screen.queryByText(/support this project/i)).not.toBeInTheDocument();
 
     unmount();

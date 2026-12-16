@@ -164,4 +164,52 @@ describe('Workspace', () => {
       await screen.findByText(/./, { selector: 'p.text-red-800' })
     ).toBeInTheDocument();
   });
+  it('restores the form, template and logo after a reload', async () => {
+    const { unmount } = render(<Workspace fontLoader={testLoader} />);
+    await findCard();
+    await userEvent.click(screen.getByRole('radio', { name: /logo badge/i }));
+    const name = screen.getByLabelText(/full name/i);
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Ada Lovelace');
+    await userEvent.upload(
+      screen.getByLabelText(/logo \(svg/i),
+      new File(
+        [
+          '<svg xmlns="http://www.w3.org/2000/svg"><rect width="4" height="4"/></svg>',
+        ],
+        'mark.svg',
+        { type: 'image/svg+xml' }
+      )
+    );
+    await screen.findByText('Using mark.svg.');
+    unmount();
+
+    render(<Workspace fontLoader={testLoader} />);
+    await findCard();
+    expect(screen.getByRole('radio', { name: /logo badge/i })).toBeChecked();
+    expect(screen.getByLabelText(/full name/i)).toHaveValue('Ada Lovelace');
+    expect(screen.getByText('Using mark.svg.')).toBeInTheDocument();
+  });
+
+  it('starts over with the sample card', async () => {
+    render(<Workspace fontLoader={testLoader} />);
+    await findCard();
+    await userEvent.click(screen.getByRole('radio', { name: /qr contact/i }));
+    await userEvent.clear(screen.getByLabelText(/full name/i));
+    await userEvent.click(screen.getByRole('button', { name: /start over/i }));
+    expect(
+      screen.getByRole('radio', { name: /classic centered/i })
+    ).toBeChecked();
+    expect(screen.getByLabelText(/full name/i)).toHaveValue('Jane Doe');
+  });
+
+  it('shows a thumbnail for every template', async () => {
+    const { container } = render(<Workspace fontLoader={testLoader} />);
+    await findCard();
+    await waitFor(() =>
+      expect(
+        container.querySelectorAll('fieldset [aria-hidden="true"] svg')
+      ).toHaveLength(5)
+    );
+  });
 });

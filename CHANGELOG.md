@@ -27,6 +27,18 @@
   initials in a scored circle when there is no logo.
 - Vector QR code holding a vCard 3.0 or the website, engraved inverted for
   anodized metal.
+- Template gallery with live thumbnails of your card.
+- The form, template, preview color and logo are saved in the browser, with a
+  "Start over" button.
+- "Show at about actual size" preview toggle and a clearer layout warnings
+  panel that screen readers announce.
+- Playwright end-to-end tests (every template and format, saving, keyboard
+  use) with axe accessibility checks, run in CI.
+
+### Changed
+
+- The donate card starts as a small "Support this project" pill unless the
+  screen is wide enough to show it beside the app.
 
 ### Fixed
 
