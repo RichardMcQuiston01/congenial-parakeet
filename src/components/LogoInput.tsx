@@ -54,7 +54,7 @@ export function LogoInput({
   return (
     <div>
       <label htmlFor={inputId} className="text-sm font-medium">
-        Logo (SVG, optional)
+        Logo (SVG)
       </label>
       <input
         ref={inputRef}
@@ -63,14 +63,12 @@ export function LogoInput({
         accept=".svg,image/svg+xml"
         aria-describedby={statusId}
         onChange={(event) => void handleFile(event.target.files?.[0])}
-        className="mt-1 block w-full text-sm file:mr-3 file:rounded-md file:border file:border-line file:bg-white file:px-3 file:py-2 file:text-ink hover:file:bg-brand-50"
+        className="mt-0.5 block w-full text-sm file:mr-3 file:rounded-md file:border file:border-line file:bg-white file:px-3 file:py-1.5 file:text-ink hover:file:bg-brand-50"
       />
       <div id={statusId} className="mt-1 text-sm" aria-live="polite">
         {!logo && (
           <p className="text-muted">
-            Every filled shape engraves solid, whatever its color, so cut holes
-            into shapes instead of covering them in white. Convert text to
-            outlines first. Without a logo, your initials are used.
+            Optional. Shapes engrave solid, even white ones. Text is skipped.
           </p>
         )}
         {logo?.error && <p className="text-red-800">{logo.error}</p>}

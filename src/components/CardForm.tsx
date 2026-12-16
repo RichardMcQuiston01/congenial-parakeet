@@ -30,12 +30,12 @@ interface CardFormProps {
 }
 
 const QR_OPTIONS: ReadonlyArray<{ value: QrContent; label: string }> = [
-  { value: 'vcard', label: 'Contact card (adds you to their contacts)' },
-  { value: 'website', label: 'Website only (smaller, easier to scan)' },
+  { value: 'vcard', label: 'Contact card' },
+  { value: 'website', label: 'Website only (easier to scan)' },
 ];
 
 const inputClass =
-  'mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-ink focus:border-brand-700 focus:outline-2 focus:outline-brand-700 aria-invalid:border-red-700';
+  'mt-0.5 w-full rounded-md border border-line bg-white px-3 py-1.5 text-ink focus:border-brand-700 focus:outline-2 focus:outline-brand-700 aria-invalid:border-red-700';
 
 /** Text fields for the chosen template, font picker and layer toggles. */
 export function CardForm({
@@ -52,7 +52,10 @@ export function CardForm({
     onFieldsChange({ ...fields, [key]: value });
 
   return (
-    <form className="grid gap-4" onSubmit={(event) => event.preventDefault()}>
+    <form
+      className="grid gap-x-4 gap-y-2.5 sm:grid-cols-2"
+      onSubmit={(event) => event.preventDefault()}
+    >
       {template.usedFields.map((key) => {
         const id = `field-${key}`;
         const required = template.requiredFields.includes(key);
@@ -83,13 +86,41 @@ export function CardForm({
         );
       })}
 
+      <div>
+        <label htmlFor="field-font" className="text-sm font-medium">
+          Font
+        </label>
+        <select
+          id="field-font"
+          value={fields.fontId}
+          onChange={(event) =>
+            onFieldsChange({ ...fields, fontId: event.target.value as FontId })
+          }
+          className={inputClass}
+        >
+          {Object.values(FONTS).map((font) => (
+            <option key={font.id} value={font.id}>
+              {font.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
       {template.features?.logo && (
-        <LogoInput logo={logo} onSelect={onLogoSelect} onClear={onLogoClear} />
+        <div className="sm:col-span-2">
+          <LogoInput
+            logo={logo}
+            onSelect={onLogoSelect}
+            onClear={onLogoClear}
+          />
+        </div>
       )}
 
       {template.features?.qr && (
-        <fieldset className="grid gap-2">
-          <legend className="text-sm font-medium">QR code holds</legend>
+        <fieldset className="flex flex-wrap items-center gap-x-6 gap-y-1 sm:col-span-2">
+          <legend className="float-left mr-6 text-sm font-medium">
+            QR code holds
+          </legend>
           {QR_OPTIONS.map((option) => (
             <label
               key={option.value}
@@ -111,28 +142,8 @@ export function CardForm({
         </fieldset>
       )}
 
-      <div>
-        <label htmlFor="field-font" className="text-sm font-medium">
-          Font
-        </label>
-        <select
-          id="field-font"
-          value={fields.fontId}
-          onChange={(event) =>
-            onFieldsChange({ ...fields, fontId: event.target.value as FontId })
-          }
-          className={inputClass}
-        >
-          {Object.values(FONTS).map((font) => (
-            <option key={font.id} value={font.id}>
-              {font.label}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <fieldset className="grid gap-2">
-        <legend className="text-sm font-medium">Lines</legend>
+      <fieldset className="flex flex-wrap items-center gap-x-6 gap-y-1 sm:col-span-2">
+        <legend className="float-left mr-6 text-sm font-medium">Lines</legend>
         <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
@@ -153,7 +164,7 @@ export function CardForm({
             }
             className="size-4 accent-brand-800"
           />
-          Cut outline (only if you cut your own cards; blanks come pre-cut)
+          Cut outline (pre-cut blanks don’t need it)
         </label>
       </fieldset>
     </form>

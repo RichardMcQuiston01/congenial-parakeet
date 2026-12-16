@@ -37,6 +37,12 @@
 
 ### Changed
 
+- The three steps are now an accordion with one step open at a time.
+  Clicking a template opens the details step, and "Next" buttons move on, so
+  the workflow fits on one screen. Collapsed steps show a short summary.
+- The details form uses two columns, and the template gallery shows smaller
+  cards, three per row.
+
 - README rewritten with a screenshot, usage steps, examples and features.
   Format, machine, settings and limits details moved to `LASER_FILES.md`;
   `ROADMAP.md` now lists planned ideas.

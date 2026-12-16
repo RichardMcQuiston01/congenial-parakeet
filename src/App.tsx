@@ -16,7 +16,7 @@ export function App(): ReactElement {
   return (
     <div className="flex min-h-screen flex-col bg-canvas font-sans text-ink">
       <header className="bg-brand-900 text-white">
-        <div className="mx-auto max-w-6xl px-6 py-6">
+        <div className="mx-auto max-w-6xl px-6 py-4">
           <h1 className="text-2xl font-bold">Laser Business Card Generator</h1>
           <p className="mt-1 text-brand-100">
             Pick a template, add your details, and download files ready for your

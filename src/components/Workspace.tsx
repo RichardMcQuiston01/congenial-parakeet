@@ -2,10 +2,12 @@ import {
   useDeferredValue,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactElement,
 } from 'react';
 import { CARD_SIZES, DEFAULT_CARD_SIZE_ID } from '../core/cardSizes';
+import { FONTS } from '../core/fonts';
 import { ANODIZED_ALUMINUM, type MaterialColor } from '../core/materials';
 import type { Result } from '../core/result';
 import type { CardDocument, PathCommand } from '../core/types';
@@ -36,6 +38,12 @@ import { TemplateGallery } from './TemplateGallery';
 interface WorkspaceProps {
   readonly fontLoader?: FontLoader;
 }
+
+/** Accordion steps in the left column. */
+type Step = 1 | 2 | 3;
+
+const nextButtonClass =
+  'rounded-md bg-brand-800 px-4 py-2 font-medium text-white hover:bg-brand-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700';
 
 /** The logo file the user picked, before import. */
 interface LogoFile {
@@ -94,7 +102,27 @@ export function Workspace({ fontLoader }: WorkspaceProps): ReactElement {
     );
   }, [logoFile]);
 
+  // One step open at a time keeps the workflow on one screen.
+  const [openStep, setOpenStep] = useState<Step | null>(1);
+  const stepButtons = useRef<Partial<Record<Step, HTMLButtonElement | null>>>(
+    {}
+  );
+
+  const toggleStep = (step: Step): void =>
+    setOpenStep((current) => (current === step ? null : step));
+
+  /** Opens a step and moves focus to its header, as the user moved on. */
+  const goToStep = (step: Step): void => {
+    setOpenStep(step);
+    requestAnimationFrame(() => {
+      const button = stepButtons.current[step];
+      button?.focus({ preventScroll: true });
+      button?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+    });
+  };
+
   const startOver = (): void => {
+    setOpenStep(1);
     setTemplateId(DEFAULT_WORKSPACE.templateId);
     setFields(DEFAULT_WORKSPACE.fields);
     setIncludeCutOutline(DEFAULT_WORKSPACE.includeCutOutline);
@@ -170,18 +198,57 @@ export function Workspace({ fontLoader }: WorkspaceProps): ReactElement {
     isError = true;
   }
 
+  const name = fields.fullName.trim();
+  const detailsSummary = name
+    ? `${name} · ${FONTS[fields.fontId].label}`
+    : 'Full name needed';
+  let downloadSummary = 'Ready';
+  if (!doc) downloadSummary = isError ? 'Fix your details first' : 'Loading…';
+  else if (doc.warnings.length > 0) downloadSummary = 'Ready, with warnings';
+
   return (
-    <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-6 py-8 lg:grid-cols-2">
-      <div className="flex flex-col gap-6">
-        <StepPanel step={1} title="Choose a template">
+    <main className="mx-auto grid w-full max-w-6xl flex-1 gap-6 px-6 py-6 lg:grid-cols-2">
+      <div className="flex flex-col gap-3">
+        <StepPanel
+          step={1}
+          title="Choose a template"
+          summary={template.name}
+          isOpen={openStep === 1}
+          onToggle={() => toggleStep(1)}
+          buttonRef={(element) => {
+            stepButtons.current[1] = element;
+          }}
+        >
           <TemplateGallery
             templates={TEMPLATES}
             selectedId={templateId}
             onSelect={setTemplateId}
+            onPick={(id) => {
+              setTemplateId(id);
+              goToStep(2);
+            }}
             thumbnails={thumbnails}
           />
+          <div className="mt-4 flex justify-end">
+            <button
+              type="button"
+              onClick={() => goToStep(2)}
+              className={nextButtonClass}
+            >
+              Next: Enter your details
+            </button>
+          </div>
         </StepPanel>
-        <StepPanel step={2} title="Enter your details">
+        <StepPanel
+          step={2}
+          title="Enter your details"
+          summary={detailsSummary}
+          isOpen={openStep === 2}
+          onToggle={() => toggleStep(2)}
+          buttonRef={(element) => {
+            stepButtons.current[2] = element;
+          }}
+        >
           <CardForm
             template={template}
             fields={fields}
@@ -194,8 +261,8 @@ export function Workspace({ fontLoader }: WorkspaceProps): ReactElement {
             }
             onLogoClear={() => setLogoFile(null)}
           />
-          <p className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-4 text-sm text-muted">
-            Your details are saved in this browser only.
+          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-4 text-sm text-muted">
+            <span>Saved in this browser only.</span>
             <button
               type="button"
               onClick={startOver}
@@ -203,9 +270,25 @@ export function Workspace({ fontLoader }: WorkspaceProps): ReactElement {
             >
               Start over
             </button>
-          </p>
+            <button
+              type="button"
+              onClick={() => goToStep(3)}
+              className={`ml-auto text-base ${nextButtonClass}`}
+            >
+              Next: Download
+            </button>
+          </div>
         </StepPanel>
-        <StepPanel step={3} title="Download">
+        <StepPanel
+          step={3}
+          title="Download"
+          summary={downloadSummary}
+          isOpen={openStep === 3}
+          onToggle={() => toggleStep(3)}
+          buttonRef={(element) => {
+            stepButtons.current[3] = element;
+          }}
+        >
           <DownloadPanel
             doc={doc}
             fonts={fontState.status === 'ready' ? fontState.fonts : null}

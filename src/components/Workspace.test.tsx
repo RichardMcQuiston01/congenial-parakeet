@@ -13,6 +13,27 @@ async function findCard(): Promise<HTMLElement> {
   return screen.findByRole('img', { name: /business card preview/i });
 }
 
+/** The header button of the accordion step whose title matches. */
+function stepHeader(title: RegExp): HTMLElement {
+  const header = screen
+    .getAllByRole('button')
+    .find(
+      (button) =>
+        button.getAttribute('aria-controls')?.startsWith('step-') &&
+        title.test(button.textContent ?? '')
+    );
+  if (!header) throw new Error(`No step header matches ${title}`);
+  return header;
+}
+
+/** Opens an accordion step by its title, if it is closed. */
+async function openStep(title: RegExp): Promise<void> {
+  const header = stepHeader(title);
+  if (header.getAttribute('aria-expanded') !== 'true') {
+    await userEvent.click(header);
+  }
+}
+
 describe('Workspace', () => {
   afterEach(() => vi.restoreAllMocks());
 
@@ -29,6 +50,7 @@ describe('Workspace', () => {
   it('updates the preview as the user types', async () => {
     render(<Workspace fontLoader={testLoader} />);
     const before = (await findCard()).innerHTML;
+    await openStep(/enter your details/i);
     const title = screen.getByLabelText(/job title/i);
     await userEvent.clear(title);
     await userEvent.type(title, 'Owner');
@@ -42,8 +64,10 @@ describe('Workspace', () => {
   it('asks for a name and disables download when it is blank', async () => {
     render(<Workspace fontLoader={testLoader} />);
     await findCard();
+    await openStep(/enter your details/i);
     await userEvent.clear(screen.getByLabelText(/full name/i));
     expect(screen.getByText('Full name is required.')).toBeInTheDocument();
+    await openStep(/download/i);
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Enter the required field: Full name.'
     );
@@ -96,7 +120,9 @@ describe('Workspace', () => {
 
     render(<Workspace fontLoader={testLoader} />);
     await findCard();
+    await openStep(/enter your details/i);
     await userEvent.click(screen.getByLabelText(/cut outline/i));
+    await openStep(/download/i);
     await userEvent.click(screen.getByRole('button', { name: /^svg$/i }));
 
     await waitFor(() => expect(click).toHaveBeenCalledOnce());
@@ -211,5 +237,49 @@ describe('Workspace', () => {
         container.querySelectorAll('fieldset [aria-hidden="true"] svg')
       ).toHaveLength(5)
     );
+  });
+  it('opens one step at a time, starting with the template', async () => {
+    render(<Workspace fontLoader={testLoader} />);
+    await findCard();
+    const steps = [/choose a template/i, /enter your details/i, /download/i];
+    const expanded = () =>
+      steps.map(
+        (name) => stepHeader(name).getAttribute('aria-expanded') === 'true'
+      );
+    expect(expanded()).toEqual([true, false, false]);
+    await openStep(/download/i);
+    expect(expanded()).toEqual([false, false, true]);
+    // Clicking the open step's header closes it.
+    await userEvent.click(stepHeader(/download/i));
+    expect(expanded()).toEqual([false, false, false]);
+  });
+
+  it('moves on to the details when a template is clicked', async () => {
+    render(<Workspace fontLoader={testLoader} />);
+    await findCard();
+    await userEvent.click(screen.getByRole('radio', { name: /modern split/i }));
+    const details = stepHeader(/enter your details/i);
+    expect(details).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => expect(details).toHaveFocus());
+    expect(stepHeader(/choose a template/i)).toHaveTextContent('Modern Split');
+  });
+
+  it('stays on the template step while arrow keys change the choice', async () => {
+    render(<Workspace fontLoader={testLoader} />);
+    await findCard();
+    screen.getByRole('radio', { name: /classic centered/i }).focus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(screen.getByRole('radio', { name: /modern split/i })).toBeChecked();
+    expect(stepHeader(/choose a template/i)).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: /next: enter your details/i })
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: /next: download/i })
+    );
+    expect(stepHeader(/download/i)).toHaveAttribute('aria-expanded', 'true');
   });
 });

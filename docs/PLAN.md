@@ -224,7 +224,7 @@ QR codes: `qrcode-generator`, error correction M, the text encoded as UTF-8 byte
 
 ## 6. UI
 
-Single page, two columns (stacks on mobile):
+Single page, two columns (stacks on mobile). The left column is an accordion with one step open at a time, so the workflow fits on one screen (checked by e2e at 1280×900). Clicking or tapping a template opens step 2; arrow keys change the template without moving on, and "Next" buttons advance for keyboard users. Collapsed steps show a summary (template name; name and font; download status).
 
 1. **Template gallery** — 5 thumbnails rendered live from sample data.
 2. **Form** — fields for the chosen template, font picker (Arial, Times New Roman, Courier New, Georgia — see 3.6), border/cut toggles, logo upload.
