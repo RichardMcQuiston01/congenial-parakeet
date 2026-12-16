@@ -4,6 +4,8 @@ import { MAX_LOGO_BYTES } from '../features/svgImport';
 /** What the user picked, and what importing it produced. */
 export interface LogoState {
   readonly fileName: string;
+  /** True while the file is being converted. */
+  readonly loading: boolean;
   /** Set when the file could not be used. */
   readonly error: string | null;
   readonly warnings: readonly string[];
@@ -68,11 +70,14 @@ export function LogoInput({
       <div id={statusId} className="mt-1 text-sm" aria-live="polite">
         {!logo && (
           <p className="text-muted">
-            Optional. Shapes engrave solid, even white ones. Text is skipped.
+            Optional. Shapes, lines and text engrave solid, even white ones.
           </p>
         )}
         {logo?.error && <p className="text-red-800">{logo.error}</p>}
-        {logo && !logo.error && (
+        {logo?.loading && (
+          <p className="text-muted">Reading {logo.fileName}…</p>
+        )}
+        {logo && !logo.loading && !logo.error && (
           <p className="text-muted">Using {logo.fileName}.</p>
         )}
         {logo && logo.warnings.length > 0 && (

@@ -18,7 +18,7 @@ const fonts = {
   bold: requireTestFont('arial', 'bold'),
 };
 
-const logoResult = importSvgLogo(
+const logoResult = await importSvgLogo(
   '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60">' +
     '<path d="M0 0H100V60H0Z"/><circle cx="50" cy="30" r="20"/></svg>'
 );
