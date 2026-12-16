@@ -42,6 +42,11 @@
   the workflow fits on one screen. Collapsed steps show a short summary.
 - The details form uses two columns, and the template gallery shows smaller
   cards, three per row.
+- Uploaded logos are repaired instead of trimmed: strokes and lines become
+  filled outlines at their full width (merged so nothing overlaps), and text
+  is drawn with the font embedded in the SVG (TrueType, WOFF or WOFF2), or
+  the closest app font with a note. `<line>`, `<tspan>`, `<textPath>` and
+  simple `<style>` class rules are now supported.
 
 - README rewritten with a screenshot, usage steps, examples and features.
   Format, machine, settings and limits details moved to `LASER_FILES.md`;
