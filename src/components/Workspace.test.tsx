@@ -167,13 +167,15 @@ describe('Workspace', () => {
     await userEvent.click(screen.getByRole('radio', { name: /logo badge/i }));
     const svg =
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">' +
-      '<rect width="10" height="10"/><text>Hi</text></svg>';
+      '<rect width="10" height="10"/><text font-family="Brand">Hi</text></svg>';
     await userEvent.upload(
       screen.getByLabelText(/logo \(svg/i),
       new File([svg], 'logo.svg', { type: 'image/svg+xml' })
     );
     expect(await screen.findByText('Using logo.svg.')).toBeInTheDocument();
-    expect(screen.getByText(/text/i, { selector: 'li' })).toBeInTheDocument();
+    expect(
+      screen.getByText(/drawn with Arial/i, { selector: 'li' })
+    ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: /remove logo/i }));
     expect(screen.queryByText('Using logo.svg.')).toBeNull();
   });

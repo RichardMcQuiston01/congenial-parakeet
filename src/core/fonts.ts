@@ -70,6 +70,12 @@ export function parseFont(buffer: ArrayBuffer): Result<Font> {
   }
 }
 
+/** Loads one font; injectable for tests. */
+export type FontLoader = (
+  id: FontId,
+  weight: FontWeight
+) => Promise<Result<Font>>;
+
 const fontCache = new Map<string, Promise<Result<Font>>>();
 
 /**
@@ -175,7 +181,15 @@ export function textToPath(
     ),
   ];
 
-  const commands: PathCommand[] = path.commands.map((command): PathCommand => {
+  const commands = fromOpentypeCommands(path.commands);
+  return { commands: closeContours(commands), width, missingGlyphs };
+}
+
+/** Converts opentype.js path commands to ours. */
+export function fromOpentypeCommands(
+  commands: readonly PathCommandLike[]
+): PathCommand[] {
+  return commands.map((command): PathCommand => {
     switch (command.type) {
       case 'M':
       case 'L':
@@ -202,8 +216,14 @@ export function textToPath(
         return { type: 'Z' };
     }
   });
-  return { commands: closeContours(commands), width, missingGlyphs };
 }
+
+/** The shape of opentype.js path commands. */
+type PathCommandLike = Font['getPath'] extends (...args: never[]) => {
+  commands: (infer C)[];
+}
+  ? C
+  : never;
 
 /**
  * Glyph contours are always closed, but opentype.js does not always end

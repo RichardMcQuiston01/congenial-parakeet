@@ -12,7 +12,7 @@ import { ANODIZED_ALUMINUM, type MaterialColor } from '../core/materials';
 import type { Result } from '../core/result';
 import type { CardDocument, PathCommand } from '../core/types';
 import { documentToSvg } from '../exporters/svg';
-import { importSvgLogo } from '../features/svgImport';
+import { importSvgLogo, type ImportedLogo } from '../features/svgImport';
 import { useTemplateFonts, type FontLoader } from '../hooks/useTemplateFonts';
 import { DEFAULT_FIELDS } from '../templates/fields';
 import { TEMPLATES, getTemplate } from '../templates';
@@ -49,6 +49,14 @@ const nextButtonClass =
 interface LogoFile {
   readonly fileName: string;
   readonly content: { text: string } | { error: string };
+}
+
+/** The outcome of importing one logo file. */
+interface LogoImport {
+  readonly source: LogoFile;
+  readonly error: string | null;
+  readonly warnings: readonly string[];
+  readonly commands: readonly PathCommand[] | null;
 }
 
 function colorById(id: string): MaterialColor {
@@ -134,26 +142,54 @@ export function Workspace({ fontLoader }: WorkspaceProps): ReactElement {
   const size = CARD_SIZES[DEFAULT_CARD_SIZE_ID];
   const fontState = useTemplateFonts(fields.fontId, fontLoader);
 
-  const logoImport = useMemo(() => {
-    if (!logoFile) return null;
-    if ('error' in logoFile.content) {
-      return { error: logoFile.content.error, warnings: [], commands: null };
-    }
-    const result = importSvgLogo(logoFile.content.text);
-    return result.ok
-      ? { error: null, ...result.value }
-      : { error: result.error, warnings: [], commands: null };
-  }, [logoFile]);
-  const logo: LogoState | null =
-    logoFile && logoImport
-      ? {
-          fileName: logoFile.fileName,
-          error: logoImport.error,
-          warnings: logoImport.warnings,
-        }
-      : null;
+  // Importing can load fonts and libraries, so it runs in the background.
+  // A result only counts for the file it was made from.
+  const [logoImport, setLogoImport] = useState<LogoImport | null>(null);
+  useEffect(() => {
+    if (!logoFile || 'error' in logoFile.content) return;
+    let cancelled = false;
+    const finish = (result: Result<ImportedLogo>): void => {
+      if (cancelled) return;
+      setLogoImport(
+        result.ok
+          ? { source: logoFile, error: null, ...result.value }
+          : {
+              source: logoFile,
+              error: result.error,
+              warnings: [],
+              commands: null,
+            }
+      );
+    };
+    importSvgLogo(logoFile.content.text, { loadFont: fontLoader }).then(
+      finish,
+      (error: unknown) =>
+        finish({
+          ok: false,
+          error: `The logo could not be read (${error instanceof Error ? error.message : String(error)}).`,
+        })
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [logoFile, fontLoader]);
+  const currentImport: Omit<LogoImport, 'source'> | null = !logoFile
+    ? null
+    : 'error' in logoFile.content
+      ? { error: logoFile.content.error, warnings: [], commands: null }
+      : logoImport?.source === logoFile
+        ? logoImport
+        : null;
+  const logo: LogoState | null = logoFile
+    ? {
+        fileName: logoFile.fileName,
+        loading: currentImport === null,
+        error: currentImport?.error ?? null,
+        warnings: currentImport?.warnings ?? [],
+      }
+    : null;
   const logoCommands: readonly PathCommand[] | null =
-    logoImport?.commands ?? null;
+    currentImport?.commands ?? null;
 
   const built = useMemo((): Result<CardDocument> | null => {
     if (fontState.status !== 'ready') return null;

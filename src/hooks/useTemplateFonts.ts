@@ -1,15 +1,9 @@
-import type { Font } from 'opentype.js';
 import { useEffect, useState } from 'react';
-import { loadFont } from '../core/fonts';
-import type { Result } from '../core/result';
-import type { FontId, FontWeight } from '../core/types';
+import { loadFont, type FontLoader } from '../core/fonts';
+import type { FontId } from '../core/types';
 import type { TemplateFonts } from '../templates/types';
 
-/** Loads one font; injectable for tests. */
-export type FontLoader = (
-  id: FontId,
-  weight: FontWeight
-) => Promise<Result<Font>>;
+export type { FontLoader };
 
 /** Font loading state for the current font choice. */
 export type FontState =
