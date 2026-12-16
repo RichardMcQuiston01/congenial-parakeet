@@ -234,6 +234,10 @@ Single page, two columns (stacks on mobile):
 
 Form state persists in `localStorage` so a refresh does not lose input. Accessibility: labelled inputs, keyboard-reachable gallery, WCAG AA contrast.
 
+Saved state: `bcg.workspace.v1` holds the template, fields, cut toggle and preview color; `bcg.logo.v1` holds the uploaded SVG text (at most 200 KB). Each value is validated on load and falls back to its default, so an old or edited save cannot break the app. "Start over" restores the sample card.
+
+The donate card shows in full only on screens at least 112rem (1792 px) wide, where it fits beside the content. Narrower screens get a small pill that opens the card; e2e tests check that neither covers the preview.
+
 ## 7. Project layout
 
 ```
@@ -253,7 +257,7 @@ docs/          PLAN.md, TEMPLATES.md
 - **Unit:** geometry (flatten, transform, bbox), `fitTextToWidth`, vCard string, SVG sanitizer (rejects scripts/external refs).
 - **Snapshot:** every template × every registered size → SVG snapshot; assert no shape leaves the safe area.
 - **Exporters:** XS passes `assertXsFormat`; LBRN2 passes `assertLbrn2Format`; DXF parses with `dxf-parser` and has the expected layers and units.
-- **E2E (Playwright):** pick template, fill form, download each format, file is non-empty.
+- **E2E (Playwright, `npm run test:e2e`):** for each template, fill the form and download each format (file is non-empty); saved state survives a reload; logo upload; keyboard-only template choice and download; axe WCAG 2.1 A/AA scan; donate card never covers the preview at common desktop sizes; no horizontal scroll on a phone.
 - **Manual:** open one file of each format in xTool Studio and LightBurn and do one real test engrave before calling v1 done.
 
 ## 9. Delivery and deployment
