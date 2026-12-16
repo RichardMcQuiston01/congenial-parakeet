@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, openApp, test } from './fixtures';
+import { expect, openApp, openStep, test } from './fixtures';
 
 async function expectNoViolations(page: Page): Promise<void> {
   const results = await new AxeBuilder({ page })
@@ -17,7 +17,8 @@ async function expectNoViolations(page: Page): Promise<void> {
 test('has no WCAG A/AA violations on any template', async ({ page }) => {
   await openApp(page);
   for (const name of ['Classic Centered', 'Logo Badge', 'QR Contact']) {
-    await page.getByRole('radio', { name }).check();
+    await openStep(page, 'Choose a template');
+    await page.getByText(name, { exact: true }).click();
     await expectNoViolations(page);
   }
 });
@@ -26,6 +27,7 @@ test('has no violations with warnings and the donate card open', async ({
   page,
 }) => {
   await openApp(page);
+  await openStep(page, 'Enter your details');
   await page
     .getByLabel(/full name/i)
     .fill('Maximiliana Alessandra Bartholomew-Featherstonehaugh III');
@@ -39,6 +41,11 @@ test('can pick a template and download with the keyboard', async ({ page }) => {
   await page.getByRole('radio', { name: 'Classic Centered' }).focus();
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('radio', { name: 'Modern Split' })).toBeChecked();
+  // Tab to "Next", then on through the steps with Enter.
+  await page.getByRole('button', { name: 'Next: Enter your details' }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Next: Download' }).focus();
+  await page.keyboard.press('Enter');
   await page.getByRole('button', { name: /^svg$/i }).focus();
   const download = page.waitForEvent('download');
   await page.keyboard.press('Enter');

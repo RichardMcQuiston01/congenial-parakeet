@@ -29,3 +29,17 @@ export async function openApp(page: Page): Promise<void> {
 export function cardPreview(page: Page) {
   return page.getByRole('img', { name: /business card preview/i });
 }
+
+/** The header button of an accordion step. */
+export function stepHeader(page: Page, title: string) {
+  return page.locator('button[aria-controls^="step-"]', { hasText: title });
+}
+
+/** Opens an accordion step by its title, if it is closed. */
+export async function openStep(page: Page, title: string): Promise<void> {
+  const header = stepHeader(page, title);
+  if ((await header.getAttribute('aria-expanded')) !== 'true') {
+    await header.click();
+  }
+  await expect(header).toHaveAttribute('aria-expanded', 'true');
+}
