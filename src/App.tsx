@@ -36,7 +36,7 @@ export function App(): ReactElement {
       </Suspense>
 
       <footer className="border-t border-line bg-surface">
-        <div className="mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-2 px-6 py-4 text-sm text-muted">
+        <div className="mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-2 px-6 pt-4 pb-20 text-sm text-muted">
           <span>© 2026 Richard McQuiston · Apache 2.0</span>
           <a
             className="text-brand-800 underline hover:text-brand-900"
