@@ -77,6 +77,8 @@ A contact card makes a denser code than a website link. If the app warns that th
 - Files have not yet been tested by opening them in xTool Studio and LightBurn, or by engraving a real card.
 - In `.xs` files, bold text is labeled as Regular. The letter shapes are still right.
 - Every filled logo shape engraves solid, even a white one. Cut holes into shapes instead of covering them in white.
+- Logo text becomes outlines in every format, so you can't edit it in xTool Studio.
+- If a logo has lines or outlines, its curves are saved as many tiny straight steps. They are too small to see.
 - Only the US card size (3.5 × 2 in) is offered for now. Cards are single-sided.
 
 [Back to Top](#laser-files)
