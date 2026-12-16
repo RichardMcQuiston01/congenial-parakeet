@@ -1,4 +1,11 @@
-import { cardPreview, expect, openApp, test } from './fixtures';
+import {
+  cardPreview,
+  expect,
+  openApp,
+  openStep,
+  stepHeader,
+  test,
+} from './fixtures';
 
 const TEMPLATES = [
   'Classic Centered',
@@ -22,10 +29,16 @@ for (const name of TEMPLATES) {
     errors,
   }) => {
     await openApp(page);
-    await page.getByRole('radio', { name }).check();
+    // Clicking a template moves on to the details step.
+    await page.getByText(name, { exact: true }).click();
+    await expect(stepHeader(page, 'Enter your details')).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
     const fullName = page.getByLabel(/full name/i);
     await fullName.fill('Ada Lovelace');
     await expect(cardPreview(page)).toBeVisible();
+    await page.getByRole('button', { name: 'Next: Download' }).click();
 
     for (const { button, extension } of FORMATS) {
       const downloadPromise = page.waitForEvent('download');
@@ -49,27 +62,30 @@ test('keeps the details after a reload, and starts over', async ({
   errors,
 }) => {
   await openApp(page);
-  await page.getByRole('radio', { name: 'QR Contact' }).check();
+  await page.getByText('QR Contact', { exact: true }).click();
   await page.getByLabel(/full name/i).fill('Grace Hopper');
   await page.getByRole('radio', { name: /website only/i }).check();
   await page.reload();
   await expect(cardPreview(page)).toBeVisible();
   await expect(page.getByRole('radio', { name: 'QR Contact' })).toBeChecked();
+  await openStep(page, 'Enter your details');
   await expect(page.getByLabel(/full name/i)).toHaveValue('Grace Hopper');
   await expect(
     page.getByRole('radio', { name: /website only/i })
   ).toBeChecked();
 
   await page.getByRole('button', { name: /start over/i }).click();
+  await openStep(page, 'Enter your details');
   await expect(page.getByLabel(/full name/i)).toHaveValue('Jane Doe');
   await page.reload();
+  await openStep(page, 'Enter your details');
   await expect(page.getByLabel(/full name/i)).toHaveValue('Jane Doe');
   expect(errors).toEqual([]);
 });
 
 test('uploads an SVG logo', async ({ page, errors }) => {
   await openApp(page);
-  await page.getByRole('radio', { name: 'Logo Badge' }).check();
+  await page.getByText('Logo Badge', { exact: true }).click();
   await page.getByLabel(/logo \(svg/i).setInputFiles({
     name: 'mark.svg',
     mimeType: 'image/svg+xml',
@@ -82,3 +98,42 @@ test('uploads an SVG logo', async ({ page, errors }) => {
   await expect(page.getByText('Using mark.svg.')).toBeHidden();
   expect(errors).toEqual([]);
 });
+
+test('arrow keys change the template without leaving the step', async ({
+  page,
+}) => {
+  await openApp(page);
+  await page.getByRole('radio', { name: 'Classic Centered' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('radio', { name: 'Modern Split' })).toBeChecked();
+  await expect(stepHeader(page, 'Choose a template')).toHaveAttribute(
+    'aria-expanded',
+    'true'
+  );
+});
+
+for (const name of [
+  'Classic Centered',
+  'Modern Split',
+  'Logo Badge',
+  'Monogram Minimal',
+  'QR Contact',
+]) {
+  test(`${name}: every open step fits a 1280×900 window`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await openApp(page);
+    await page.getByText(name, { exact: true }).click();
+    for (const step of [
+      'Choose a template',
+      'Enter your details',
+      'Download',
+    ]) {
+      await openStep(page, step);
+      const bottom = await page
+        .locator('main > div')
+        .first()
+        .evaluate((el) => el.getBoundingClientRect().bottom + window.scrollY);
+      expect(bottom, `${step} bottom edge`).toBeLessThanOrEqual(900);
+    }
+  });
+}
