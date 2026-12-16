@@ -7,7 +7,7 @@ A browser app, deployed on Vercel. The user picks a business card template, fill
 | Format   | Target software           | How it is made                                                    |
 | -------- | ------------------------- | ----------------------------------------------------------------- |
 | `.svg`   | Any (LightBurn, Inkscape) | Our own SVG serializer, text converted to paths                   |
-| `.dxf`   | Any CAD/laser software    | Our own DXF writer (R12/AC1009-safe `LWPOLYLINE`s)                |
+| `.dxf`   | Any CAD/laser software    | Our own DXF writer (R12/AC1009 `POLYLINE`s)                       |
 | `.xs`    | xTool Studio              | `@richardmcquiston01/unofficial-xcs-writer` (`createXCS`)         |
 | `.lbrn2` | LightBurn                 | `@richardmcquiston01/unofficial-lb-writer` (`createLbrn2Project`) |
 
@@ -81,13 +81,18 @@ export interface CardDocument {
   warnings: string[]; // e.g. "Company name shrunk to 2.1 mm to fit"
 }
 
-export interface CardTemplate<TFields> {
-  id: string;
+export interface CardTemplate {
+  id: TemplateId;
   name: string;
   description: string;
-  fieldSchema: z.ZodType<TFields>;
-  defaults: TFields;
-  build(fields: TFields, size: CardSize, options: BuildOptions): CardDocument;
+  usedFields: TextFieldKey[]; // shown in the form, in order
+  requiredFields: TextFieldKey[];
+  /** Returns an error when a required field is blank. */
+  build(
+    fields: CardFields,
+    size: CardSize,
+    options: BuildOptions
+  ): Result<CardDocument>;
 }
 ```
 
@@ -133,23 +138,23 @@ All three are in the registry from day one, with `enabled: false` on the two fut
 
 Four standard fonts that xTool Studio users already have installed (they ship with Windows and macOS):
 
-| Picker label    | Name written to `.xs` (`fontFamily`) | Bundled outline font (metric-compatible) | License    |
-| --------------- | ------------------------------------ | ---------------------------------------- | ---------- |
-| Arial           | `Arial`                              | Arimo                                    | Apache 2.0 |
-| Times New Roman | `Times New Roman`                    | Tinos                                    | Apache 2.0 |
-| Courier New     | `Courier New`                        | Cousine                                  | Apache 2.0 |
-| Georgia         | `Georgia`                            | Gelasio                                  | OFL 1.1    |
+| Picker label    | Name written to `.xs` (`fontFamily`) | Bundled outline font (metric-compatible) | License |
+| --------------- | ------------------------------------ | ---------------------------------------- | ------- |
+| Arial           | `Arial`                              | Arimo                                    | OFL 1.1 |
+| Times New Roman | `Times New Roman`                    | Tinos                                    | OFL 1.1 |
+| Courier New     | `Courier New`                        | Cousine                                  | OFL 1.1 |
+| Georgia         | `Georgia`                            | Gelasio                                  | OFL 1.1 |
 
 - Arial, Times New Roman, Courier New and Georgia are licensed fonts, so the app can't ship their files. It ships the open fonts in the third column instead. Each has the same letter widths as the font it stands in for, so text lays out the same.
 - **XS:** text is written as an editable text object named with the standard font (e.g. `fontFamily: 'Arial'`), with glyph outlines from the bundled font (`layoutGlyphText`). xTool Studio finds the installed font by name, so the user doesn't have to pick a replacement. `unofficial-xcs-writer` already does this with Arimo for Arial (`loadDefaultFont`).
 - **SVG, DXF, LBRN2:** text is converted to paths, so fonts never need to be installed.
-- Font files live in `public/fonts/` with their license files, loaded on demand.
+- Font files come from the `@fontsource/*` packages (latin subset, 400 and 700 WOFF, licenses ship in each package). Vite `?url` imports give them hashed asset URLs; they are fetched and parsed on demand. The preview chunk (opentype.js) is lazy-loaded.
 
 ## 4. Templates (v1: five)
 
 All templates share one field set, so switching templates keeps what the user typed. Each template marks which fields it uses and which are required.
 
-Shared fields: `fullName`\*, `jobTitle`, `company`, `phone`, `email`, `website`, `addressLine`, `logoSvg` (upload), `fontId`, `showBorder`.
+Shared fields: `fullName`\*, `jobTitle`, `company`, `phone`, `email`, `website`, `addressLine`, `fontId`, `showBorder`, `qrContent` (`vcard` or `website`). The logo is not a field: the uploaded SVG is kept in app state and passed to the template as `BuildOptions.logo`.
 
 | #   | Template             | Layout                                                                                                                                                  | Uses                                        |
 | --- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
@@ -157,11 +162,13 @@ Shared fields: `fullName`\*, `jobTitle`, `company`, `phone`, `email`, `website`,
 | 2   | **Modern Split**     | Vertical scored rule at ~40% width. Left: name + title stacked bottom-left. Right: contact lines right-aligned.                                         | name, title, phone, email, website, address |
 | 3   | **Logo Badge**       | Left third: uploaded SVG logo (scaled to fit), or an auto monogram (initials in a circle) when no logo is given. Right: name, title, company, contacts. | all                                         |
 | 4   | **Monogram Minimal** | Large engraved initials top-left as a design element; name and one contact line small, bottom-right. Strong negative space for metal cards.             | name, title, email _or_ website             |
-| 5   | **QR Contact**       | Left two-thirds: name, title, contacts. Right: vector QR code holding a vCard 3.0 (or just the website URL, user's choice).                             | name, title, company, phone, email, website |
+| 5   | **QR Contact**       | Left three-fifths: name, title, contacts. Right: vector QR code holding a vCard 3.0 (or just the website URL, user's choice).                           | name, title, company, phone, email, website |
 
 Build order: 1 → 2 → 5 → 3 → 4. Template 1 proves the pipeline; 5 adds the QR code; 3 adds SVG import, the riskiest part.
 
-Logo upload rules: SVG only, ≤ 200 KB, parsed with `DOMParser`, only `<path>`, `<rect>`, `<circle>`, `<ellipse>`, `<polygon>`, `<polyline>` kept (scripts and external refs dropped), converted to `PathCommand[]`, scaled to fit its box.
+Logo upload rules: SVG only, ≤ 200 KB, parsed with `DOMParser`, only `<path>`, `<rect>`, `<circle>`, `<ellipse>`, `<polygon>`, `<polyline>` kept (scripts and external refs dropped), converted to `PathCommand[]`, scaled to fit its box. Group and element `transform`s are applied, arcs become cubic curves, and `fill="none"` shapes, `<text>`, `<image>` and `<use>` are skipped with a warning (convert text to outlines first). At most 20,000 path commands.
+
+QR codes: `qrcode-generator`, error correction M, the text encoded as UTF-8 bytes. Anodized aluminum engraves light on dark, so the laser engraves the **light** modules and a 2-module quiet zone; the untouched dark anodizing forms the dark modules. Light modules are merged into horizontal runs to keep the file small. A warning appears when a module is under 0.4 mm. Tests decode the engraved pattern with `jsqr`.
 
 ## 5. Export details
 
@@ -173,7 +180,7 @@ Logo upload rules: SVG only, ≤ 200 KB, parsed with `DOMParser`, only `<path>`,
 
 ### 5.2 DXF
 
-- Small in-house writer (~150 lines): header with `$INSUNITS = 4` (mm), one DXF layer per `LayerKind`, curves flattened to `LWPOLYLINE` with a 0.02 mm chord tolerance, y-axis flipped (DXF is y-up).
+- Small in-house writer (`src/exporters/dxf.ts`): AutoCAD R12 (`AC1009`), which needs no object handles and opens in nearly every laser and CAD program. Header with `$INSUNITS = 4` (mm), one DXF layer per `LayerKind` (`ENGRAVE` 7, `SCORE` 5 blue, `CUT` 1 red), curves flattened to `POLYLINE`/`VERTEX` with a 0.02 mm chord tolerance, y-axis flipped (DXF is y-up).
 - Verified in tests by parsing with `dxf-parser` (dev dependency only).
 - Engrave fills are closed polylines; the laser software applies the fill.
 
@@ -193,21 +200,25 @@ Logo upload rules: SVG only, ≤ 200 KB, parsed with `DOMParser`, only `<path>`,
   | X1 – MOPA 60W  | `X1`                 | `MOPA 60W`    | `JS001`         | Yes                                       |
   | X1 – UV 5W     | `X1`                 | `UV 5W`       | `JS001`         | Yes                                       |
 
-  X1 entries need the next `unofficial-xcs-writer` release (X1 + `laserModule` support: RichardMcQuiston01/unofficial-xcs-writer#30). Until it ships, the picker hides them.
+  X1 entries use `unofficial-xcs-writer` 0.11.0 (X1 + `laserModule` support). The dual-source F-series machines also set `processingLightSource: 'red'` (xTool's name for the fiber/IR/MOPA source) so anodized aluminum isn't run on the diode.
 
   The list lives in `src/exporters/xtoolMachines.ts` as `{label, machineKey, laserModule?}[]`, so adding a model later is one line. A unit test asserts every `machineKey` exists in `XTOOL_MACHINES`. The last choice is saved in `localStorage` and overrides the default on later visits. Note: xTool Studio keeps every machine a project was ever switched to under `devices/`, so tests and debugging should read `project.json` → `activeDeviceId`, not just the first device file.
 
 - A visible note under the picker: _processing values are starting points; confirm power/speed before you run._
+- Starting values (`XS_PROCESSING` in `src/exporters/xs.ts`): engrave `FILL_VECTOR_ENGRAVING` power 20 %, 2000 mm/s, density 180 (from a real X1 fill profile); score `VECTOR_ENGRAVING` 20 %, 1000 mm/s; cut `VECTOR_CUTTING` at xTool's own new-profile defaults (1 %, 16 mm/s), so it does nothing until the user sets it.
+- Known limitation: xcs-writer always writes `fontSubfamily: "Regular"`, so bold text carries bold outlines but a Regular style. Editing that text in xTool Studio re-renders it in the regular weight.
 - Validate output with `assertXsFormat` in tests.
 
 ### 5.4 LBRN2 (LightBurn)
 
-- `createLbrn2Project()` → one `addCutSetting` per layer (fill vs line) → `pathShape()` per shape → `toXml()`.
+- `createLbrn2Project()` → `addCutSetting` for all three layers, always in order so they land on LightBurn layers 00/01/02 → `toXml()`.
+- Shapes are flattened (0.02 mm) and y-flipped. The package's `pathShape` only writes open polylines, and LightBurn won't fill an open shape, so the exporter writes its own closed `<Shape Type="Path">` (a final segment back to vertex 0) with the package's `fmt`/`xform` helpers and inserts them before `</LightBurnProject>`.
+- Starting values: engrave Scan 20 % / 100 mm/s, score Cut 20 % / 50 mm/s, cut Cut 20 % / 10 mm/s.
 - Validate with `assertLbrn2Format` in tests.
 
 ### 5.5 Download
 
-- Per-format buttons plus "Download all (.zip)".
+- Per-format buttons plus "Download all (.zip)" (fflate). The exporters load on the first click.
 - File name: `business-card-{template}-{slugified-name}.{ext}`.
 - Every exporter returns `{ok: true, data} | {ok: false, error: string}`; the UI shows the error and keeps the other formats working.
 
@@ -223,6 +234,10 @@ Single page, two columns (stacks on mobile):
 
 Form state persists in `localStorage` so a refresh does not lose input. Accessibility: labelled inputs, keyboard-reachable gallery, WCAG AA contrast.
 
+Saved state: `bcg.workspace.v1` holds the template, fields, cut toggle and preview color; `bcg.logo.v1` holds the uploaded SVG text (at most 200 KB). Each value is validated on load and falls back to its default, so an old or edited save cannot break the app. "Start over" restores the sample card.
+
+The donate card shows in full only on screens at least 112rem (1792 px) wide, where it fits beside the content. Narrower screens get a small pill that opens the card; e2e tests check that neither covers the preview.
+
 ## 7. Project layout
 
 ```
@@ -232,7 +247,7 @@ src/
   features/    qr.ts (vCard + modules → shapes), svgImport.ts (logo sanitizer)
   exporters/   svg.ts, dxf.ts, xs.ts, lbrn2.ts, zip.ts
   ui/          App.tsx, TemplateGallery.tsx, CardForm.tsx, CardPreview.tsx, ExportPanel.tsx
-public/fonts/  Arimo, Tinos, Cousine, Gelasio (.ttf/.woff, with license files)
+(fonts)        @fontsource/arimo, tinos, cousine, gelasio (npm, OFL 1.1)
 tests/         unit + snapshot tests; e2e/ (Playwright)
 docs/          PLAN.md, TEMPLATES.md
 ```
@@ -242,7 +257,7 @@ docs/          PLAN.md, TEMPLATES.md
 - **Unit:** geometry (flatten, transform, bbox), `fitTextToWidth`, vCard string, SVG sanitizer (rejects scripts/external refs).
 - **Snapshot:** every template × every registered size → SVG snapshot; assert no shape leaves the safe area.
 - **Exporters:** XS passes `assertXsFormat`; LBRN2 passes `assertLbrn2Format`; DXF parses with `dxf-parser` and has the expected layers and units.
-- **E2E (Playwright):** pick template, fill form, download each format, file is non-empty.
+- **E2E (Playwright, `npm run test:e2e`):** for each template, fill the form and download each format (file is non-empty); saved state survives a reload; logo upload; keyboard-only template choice and download; axe WCAG 2.1 A/AA scan; donate card never covers the preview at common desktop sizes; no horizontal scroll on a phone.
 - **Manual:** open one file of each format in xTool Studio and LightBurn and do one real test engrave before calling v1 done.
 
 ## 9. Delivery and deployment
