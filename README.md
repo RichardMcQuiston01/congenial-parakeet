@@ -97,7 +97,7 @@ Use your own logo:
 - **Three layers:** engrave (filled), score (lines), and an optional cut outline.
 - **Seven xTool machines** for `.xs` files, from the F1 Ultra to the X1.
 - **Vector QR code** with a contact card (vCard) or your website.
-- **SVG logo upload** for the Logo Badge template.
+- **SVG logo upload** for the Logo Badge template. Lines and text are turned into shapes the laser can fill.
 - **Saved in your browser,** so a refresh keeps your work.
 
 See [Laser Files](./LASER_FILES.md) for the file formats, machines, starting settings, and known limits.
