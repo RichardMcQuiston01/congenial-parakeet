@@ -1,4 +1,4 @@
-import { useMemo, type ReactElement } from 'react';
+import { useId, useMemo, useState, type ReactElement } from 'react';
 import { ANODIZED_ALUMINUM, type MaterialColor } from '../core/materials';
 import type { CardDocument, CardSize } from '../core/types';
 import { documentToSvg } from '../exporters/svg';
@@ -37,32 +37,64 @@ export function CardPreview({
     [doc, color]
   );
 
+  const [actualSize, setActualSize] = useState(false);
+  const warningsHeadingId = useId();
+  const warnings = doc?.warnings ?? [];
+
   return (
     <div>
-      <div
-        className="mt-4 flex w-full items-center justify-center text-center text-sm text-muted"
-        style={{ aspectRatio: `${size.widthMm} / ${size.heightMm}` }}
-      >
-        {svg ? (
-          <div
-            className="w-full drop-shadow-md [&>svg]:block [&>svg]:h-auto [&>svg]:w-full"
-            dangerouslySetInnerHTML={{ __html: svg }}
-          />
-        ) : (
-          <p role={isError ? 'alert' : 'status'}>{placeholder}</p>
-        )}
+      <div className="mt-4 overflow-x-auto">
+        <div
+          className="flex items-center justify-center text-center text-sm text-muted"
+          style={{
+            aspectRatio: `${size.widthMm} / ${size.heightMm}`,
+            // CSS mm assume 96 dpi, so "actual size" is close, not exact.
+            width: actualSize ? `${size.widthMm}mm` : '100%',
+          }}
+        >
+          {svg ? (
+            <div
+              className="w-full drop-shadow-md [&>svg]:block [&>svg]:h-auto [&>svg]:w-full"
+              dangerouslySetInnerHTML={{ __html: svg }}
+            />
+          ) : (
+            <p role={isError ? 'alert' : 'status'}>{placeholder}</p>
+          )}
+        </div>
       </div>
 
-      {doc && doc.warnings.length > 0 && (
-        <ul
-          aria-label="Layout warnings"
-          className="mt-4 list-inside list-disc rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
-        >
-          {doc.warnings.map((warning) => (
-            <li key={warning}>{warning}</li>
-          ))}
-        </ul>
-      )}
+      <label className="mt-3 flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          checked={actualSize}
+          onChange={(event) => setActualSize(event.target.checked)}
+          className="size-4 accent-brand-800"
+        />
+        Show at about actual size
+      </label>
+
+      <div aria-live="polite">
+        {warnings.length > 0 && (
+          <div className="mt-4 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <h3 id={warningsHeadingId} className="font-semibold">
+              {warnings.length === 1
+                ? '1 layout warning'
+                : `${warnings.length} layout warnings`}
+            </h3>
+            <ul
+              aria-labelledby={warningsHeadingId}
+              className="mt-1 list-inside list-disc"
+            >
+              {warnings.map((warning) => (
+                <li key={warning}>{warning}</li>
+              ))}
+            </ul>
+            <p className="mt-2">
+              You can still download, but check the card before engraving.
+            </p>
+          </div>
+        )}
+      </div>
 
       <fieldset className="mt-4">
         <legend className="text-sm font-medium">
