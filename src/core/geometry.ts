@@ -255,6 +255,57 @@ export function roundedRectPath(rect: Rect, radiusMm: number): PathCommand[] {
   ];
 }
 
+/** Closed ellipse (or circle) outline from four cubic arcs. */
+export function ellipsePath(
+  cx: number,
+  cy: number,
+  rx: number,
+  ry: number
+): PathCommand[] {
+  const kx = rx * KAPPA;
+  const ky = ry * KAPPA;
+  return [
+    { type: 'M', x: cx + rx, y: cy },
+    {
+      type: 'C',
+      x1: cx + rx,
+      y1: cy + ky,
+      x2: cx + kx,
+      y2: cy + ry,
+      x: cx,
+      y: cy + ry,
+    },
+    {
+      type: 'C',
+      x1: cx - kx,
+      y1: cy + ry,
+      x2: cx - rx,
+      y2: cy + ky,
+      x: cx - rx,
+      y: cy,
+    },
+    {
+      type: 'C',
+      x1: cx - rx,
+      y1: cy - ky,
+      x2: cx - kx,
+      y2: cy - ry,
+      x: cx,
+      y: cy - ry,
+    },
+    {
+      type: 'C',
+      x1: cx + kx,
+      y1: cy - ry,
+      x2: cx + rx,
+      y2: cy - ky,
+      x: cx + rx,
+      y: cy,
+    },
+    { type: 'Z' },
+  ];
+}
+
 /** Open straight line from (x1, y1) to (x2, y2). */
 export function linePath(
   x1: number,

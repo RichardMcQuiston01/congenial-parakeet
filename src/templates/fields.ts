@@ -36,6 +36,7 @@ export const DEFAULT_FIELDS: CardFields = {
   addressLine: '123 Main St, Springfield',
   fontId: 'arial',
   showBorder: true,
+  qrContent: 'vcard',
 };
 
 /** Returns the names of required fields that are blank. */

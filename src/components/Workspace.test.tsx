@@ -105,4 +105,63 @@ describe('Workspace', () => {
     expect(svg).toContain('width="88.9mm"');
     expect(svg).toContain('<g id="cut"');
   });
+  it('offers every template and switches the preview', async () => {
+    render(<Workspace fontLoader={testLoader} />);
+    const before = (await findCard()).innerHTML;
+    for (const name of [
+      /modern split/i,
+      /logo badge/i,
+      /monogram minimal/i,
+      /qr contact/i,
+    ]) {
+      expect(screen.getByRole('radio', { name })).toBeInTheDocument();
+    }
+    await userEvent.click(screen.getByRole('radio', { name: /modern split/i }));
+    await waitFor(async () =>
+      expect((await findCard()).innerHTML).not.toBe(before)
+    );
+  });
+
+  it('lets the QR Contact card hold the website only', async () => {
+    render(<Workspace fontLoader={testLoader} />);
+    await findCard();
+    expect(screen.queryByRole('radio', { name: /website only/i })).toBeNull();
+    await userEvent.click(screen.getByRole('radio', { name: /qr contact/i }));
+    expect(screen.getByRole('radio', { name: /contact card/i })).toBeChecked();
+    const before = (await findCard()).innerHTML;
+    await userEvent.click(screen.getByRole('radio', { name: /website only/i }));
+    await waitFor(async () =>
+      expect((await findCard()).innerHTML).not.toBe(before)
+    );
+  });
+
+  it('imports an SVG logo on the Logo Badge card and can remove it', async () => {
+    render(<Workspace fontLoader={testLoader} />);
+    await findCard();
+    await userEvent.click(screen.getByRole('radio', { name: /logo badge/i }));
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">' +
+      '<rect width="10" height="10"/><text>Hi</text></svg>';
+    await userEvent.upload(
+      screen.getByLabelText(/logo \(svg/i),
+      new File([svg], 'logo.svg', { type: 'image/svg+xml' })
+    );
+    expect(await screen.findByText('Using logo.svg.')).toBeInTheDocument();
+    expect(screen.getByText(/text/i, { selector: 'li' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /remove logo/i }));
+    expect(screen.queryByText('Using logo.svg.')).toBeNull();
+  });
+
+  it('shows an error for a file that is not an SVG', async () => {
+    render(<Workspace fontLoader={testLoader} />);
+    await findCard();
+    await userEvent.click(screen.getByRole('radio', { name: /logo badge/i }));
+    await userEvent.upload(
+      screen.getByLabelText(/logo \(svg/i),
+      new File(['not svg'], 'logo.svg', { type: 'image/svg+xml' })
+    );
+    expect(
+      await screen.findByText(/./, { selector: 'p.text-red-800' })
+    ).toBeInTheDocument();
+  });
 });

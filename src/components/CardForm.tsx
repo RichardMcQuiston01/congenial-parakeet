@@ -9,8 +9,10 @@ import {
 import type {
   CardFields,
   CardTemplate,
+  QrContent,
   TextFieldKey,
 } from '../templates/types';
+import { LogoInput, type LogoState } from './LogoInput';
 
 /** Props for `CardForm`. */
 interface CardFormProps {
@@ -19,7 +21,18 @@ interface CardFormProps {
   readonly includeCutOutline: boolean;
   readonly onFieldsChange: (fields: CardFields) => void;
   readonly onIncludeCutOutlineChange: (value: boolean) => void;
+  readonly logo: LogoState | null;
+  readonly onLogoSelect: (
+    fileName: string,
+    content: { text: string } | { error: string }
+  ) => void;
+  readonly onLogoClear: () => void;
 }
+
+const QR_OPTIONS: ReadonlyArray<{ value: QrContent; label: string }> = [
+  { value: 'vcard', label: 'Contact card (adds you to their contacts)' },
+  { value: 'website', label: 'Website only (smaller, easier to scan)' },
+];
 
 const inputClass =
   'mt-1 w-full rounded-md border border-line bg-white px-3 py-2 text-ink focus:border-brand-700 focus:outline-2 focus:outline-brand-700 aria-invalid:border-red-700';
@@ -31,6 +44,9 @@ export function CardForm({
   includeCutOutline,
   onFieldsChange,
   onIncludeCutOutlineChange,
+  logo,
+  onLogoSelect,
+  onLogoClear,
 }: CardFormProps): ReactElement {
   const setText = (key: TextFieldKey, value: string): void =>
     onFieldsChange({ ...fields, [key]: value });
@@ -66,6 +82,34 @@ export function CardForm({
           </div>
         );
       })}
+
+      {template.features?.logo && (
+        <LogoInput logo={logo} onSelect={onLogoSelect} onClear={onLogoClear} />
+      )}
+
+      {template.features?.qr && (
+        <fieldset className="grid gap-2">
+          <legend className="text-sm font-medium">QR code holds</legend>
+          {QR_OPTIONS.map((option) => (
+            <label
+              key={option.value}
+              className="flex items-center gap-2 text-sm"
+            >
+              <input
+                type="radio"
+                name="qrContent"
+                value={option.value}
+                checked={fields.qrContent === option.value}
+                onChange={() =>
+                  onFieldsChange({ ...fields, qrContent: option.value })
+                }
+                className="size-4 accent-brand-800"
+              />
+              {option.label}
+            </label>
+          ))}
+        </fieldset>
+      )}
 
       <div>
         <label htmlFor="field-font" className="text-sm font-medium">
