@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Changed
+
+- Logo import now uses the
+  [`@richardmcquiston01/svg-logo-import`](https://www.npmjs.com/package/@richardmcquiston01/svg-logo-import)
+  package, which was extracted from this app. Logos that use `<use>` or
+  `<symbol>` copies now import those shapes instead of skipping them.
+
 ### Added
 
 - Vite + React + TypeScript app shell with Tailwind CSS and a dark green theme.

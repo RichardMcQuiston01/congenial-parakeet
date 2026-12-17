@@ -72,7 +72,7 @@ describe('importSvgLogo: shapes', () => {
       svg(
         '<script>alert(1)</script>' +
           '<image href="https://evil.example/x.png" width="10" height="10"/>' +
-          '<use href="#a"/>' +
+          '<use href="#nope"/>' +
           '<defs><path id="a" d="M0 0L90 90"/></defs>' +
           '<foreignObject><div xmlns="http://www.w3.org/1999/xhtml">x</div></foreignObject>' +
           '<path style="fill:#000" d="M1 1H3V3H1Z" onclick="alert(1)"/>'
@@ -347,6 +347,42 @@ describe('importSvgLogo: text', () => {
     );
     expect(logo.warnings).toEqual([
       expect.stringMatching(/“broken” was drawn with Arial/),
+    ]);
+  });
+});
+
+describe('importSvgLogo: <use>', () => {
+  it('copies the shape a <use> points at', async () => {
+    const logo = await load(
+      svg(
+        '<defs><rect id="box" width="10" height="10"/></defs>' +
+          '<use href="#box"/><use href="#box" x="20"/>'
+      )
+    );
+    expect(logo.warnings).toEqual([]);
+    expect(subpaths(logo.commands)).toBe(2);
+    expect(boundsOf(logo).width).toBeCloseTo(30, 5);
+  });
+});
+
+describe('importSvgLogo: app fonts', () => {
+  it('draws Georgia with the app’s Georgia stand-in, without a warning', async () => {
+    testLoader.mockClear();
+    const logo = await load(
+      svg('<text font-family="Georgia" font-size="10" y="10">G</text>')
+    );
+    expect(logo.warnings).toEqual([]);
+    expect(testLoader).toHaveBeenCalledWith('georgia', 'regular');
+  });
+
+  it('uses the closest category for a family it doesn’t know', async () => {
+    testLoader.mockClear();
+    const logo = await load(
+      svg('<text font-family="Fira Code" font-size="10" y="10">x</text>')
+    );
+    expect(testLoader).toHaveBeenCalledWith('courier', 'regular');
+    expect(logo.warnings).toEqual([
+      expect.stringMatching(/“fira code” was drawn with Courier New/),
     ]);
   });
 });

@@ -23,8 +23,7 @@ Everything runs client-side. No user data leaves the browser, so there is no bac
 | Fonts → paths | `opentype.js` (already a dep of xcs-writer) | Text becomes vector outlines; see 3.6 for the four fonts                  |
 | QR codes      | `qrcode-generator` (module matrix only)     | We draw the modules as vector squares ourselves                           |
 | Zip download  | `fflate` (already a dep of xcs-writer)      | "Download all" as one `.zip`                                              |
-| Logo strokes  | `clipper2-ts` (loaded on demand)            | Widens strokes into filled outlines and merges overlaps                   |
-| Logo fonts    | `woff2-encoder/decompress` (on demand)      | Unpacks WOFF2 fonts embedded in uploaded logos                            |
+| Logo import   | `@richardmcquiston01/svg-logo-import`       | Turns uploaded SVG logos into filled, non-overlapping outlines            |
 | Analytics     | `@vercel/analytics` (`<Analytics />`)       | Cookieless page views; enabled in the Vercel project's Analytics tab      |
 | Tests         | Vitest + Testing Library, Playwright + axe  | Unit, component and snapshot tests; browser and accessibility tests       |
 | Hosting       | Vercel (static, Git integration)            | Preview deploy per PR, production from `main`                             |
@@ -168,7 +167,7 @@ Shared fields: `fullName`\*, `jobTitle`, `company`, `phone`, `email`, `website`,
 
 Build order: 1 → 2 → 5 → 3 → 4. Template 1 proves the pipeline; 5 adds the QR code; 3 adds SVG import, the riskiest part.
 
-Logo upload rules: SVG only, ≤ 200 KB, parsed with `DOMParser`; `<path>`, `<rect>`, `<circle>`, `<ellipse>`, `<line>`, `<polygon>`, `<polyline>` and `<text>` are kept (scripts and external refs dropped), converted to `PathCommand[]`, scaled to fit its box. Group and element `transform`s are applied and arcs become cubic curves. Styles come from presentation attributes, the `style` attribute and simple `<style>` rules (tag, `.class`, `#id`), with inheritance. Strokes are widened into filled outlines with Clipper2 (`clipper2-ts`, loaded only when needed), honouring width, caps, joins and miter limit; when a logo has strokes, every shape is then merged into non-overlapping outlines so even-odd laser fills leave no holes. Text (`<tspan>`, `<textPath>`, letter-spacing, text-anchor) is drawn with the logo's embedded `@font-face` font (data: URLs only; WOFF2 is unpacked with `woff2-encoder`, loaded only when needed), else the closest of the four app fonts with a warning. `<image>` and `<use>` are skipped with a warning. At most 20,000 path commands.
+Logo upload rules (implemented in the [`@richardmcquiston01/svg-logo-import`](https://github.com/RichardMcQuiston01/svg-logo-import) package; `features/svgImport.ts` supplies the four app fonts as fallbacks): SVG only, ≤ 200 KB, parsed with `DOMParser`; `<path>`, `<rect>`, `<circle>`, `<ellipse>`, `<line>`, `<polygon>`, `<polyline>` and `<text>` are kept (scripts and external refs dropped), converted to `PathCommand[]`, scaled to fit its box. Group and element `transform`s are applied and arcs become cubic curves. Styles come from presentation attributes, the `style` attribute and simple `<style>` rules (tag, `.class`, `#id`), with inheritance. Strokes are widened into filled outlines with Clipper2 (`clipper2-ts`, loaded only when needed), honouring width, caps, joins and miter limit; when a logo has strokes, every shape is then merged into non-overlapping outlines so even-odd laser fills leave no holes. Text (`<tspan>`, `<textPath>`, letter-spacing, text-anchor) is drawn with the logo's embedded `@font-face` font (data: URLs only; WOFF2 is unpacked with `woff2-encoder`, loaded only when needed), else the closest of the four app fonts with a warning. `<use>` and `<symbol>` copies are expanded, with a loop guard. `<image>` is skipped with a warning. At most 20,000 path commands.
 
 QR codes: `qrcode-generator`, error correction M, the text encoded as UTF-8 bytes. Anodized aluminum engraves light on dark, so the laser engraves the **light** modules and a 2-module quiet zone; the untouched dark anodizing forms the dark modules. Light modules are merged into horizontal runs to keep the file small. A warning appears when a module is under 0.4 mm. Tests decode the engraved pattern with `jsqr`.
 
@@ -247,7 +246,7 @@ src/
   App.tsx      header, footer, analytics
   core/        types.ts, cardSizes.ts, materials.ts, geometry.ts (transform, bbox, flatten), layout.ts, fonts.ts, fileName.ts
   templates/   classicCentered.ts, modernSplit.ts, logoBadge.ts, monogramMinimal.ts, qrContact.ts, common.ts, fields.ts, index.ts
-  features/    qr.ts, vcard.ts, svgPath.ts, svgImport.ts (logo import), svgStyle.ts, svgText.ts, strokeOutline.ts
+  features/    qr.ts, vcard.ts, svgImport.ts (logo import via svg-logo-import, with the app fonts as fallbacks)
   exporters/   svg.ts, dxf.ts, xs.ts, lbrn2.ts, zip.ts, xtoolMachines.ts
   components/  Workspace.tsx, StepPanel.tsx, TemplateGallery.tsx, CardForm.tsx, LogoInput.tsx, CardPreview.tsx, DownloadPanel.tsx, DonateCard.tsx
   hooks/       useTemplateFonts.ts
